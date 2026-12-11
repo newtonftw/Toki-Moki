@@ -57,8 +57,26 @@ export default function TopBar({ onOpenMobileMenu }: { onOpenMobileMenu: () => v
           </div>
         </div>
 
-        {/* Right: model selector, usage indicator, notifications, profile */}
+        {/* Right: collaborators, model selector, usage indicator, notifications, profile */}
         <div className="flex items-center gap-2 sm:gap-2.5">
+          {/* Figma-style Collaborator Presence Stack */}
+          {activeWorkspace.type !== "personal" && (
+            <div
+              className="hidden items-center -space-x-1.5 sm:flex"
+              title="Active teammates in this shared workspace"
+            >
+              <span className="flex size-7 items-center justify-center rounded-full border-2 border-white bg-[#5c32a6] text-[10px] font-bold text-white">
+                IK
+              </span>
+              <span className="flex size-7 items-center justify-center rounded-full border-2 border-white bg-sky-500 text-[10px] font-bold text-white">
+                RS
+              </span>
+              <span className="flex size-7 items-center justify-center rounded-full border-2 border-white bg-emerald-500 text-[10px] font-bold text-white">
+                AM
+              </span>
+            </div>
+          )}
+
           {/* Quick Model + Credential Source selector */}
           <div className="hidden items-center gap-2 rounded-[100px] border border-[#e2dbee] bg-white/90 py-1 pl-3 pr-2 md:flex">
             <Sparkles className="size-3.5 text-[#5c32a6]" />

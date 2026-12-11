@@ -1,17 +1,35 @@
-import { useEffect, useRef, useState } from "react";
-import { EyeOff, Eye, Play, Gavel, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  EyeOff,
+  Eye,
+  Play,
+  Square,
+  Sparkles,
+  Clock,
+  Gauge,
+  AlertTriangle,
+  Wand2,
+  Send,
+  Gavel,
+  ShieldCheck,
+  CheckCircle2,
+} from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import GlowBorderCard from "../components/GlowBorderCard";
+import FigmaShareBar from "../components/FigmaShareBar";
 import type {
   AccessSource,
   CouncilCandidate,
   CouncilDecision,
+  CouncilSynthesizerResult,
   EvaluationScores,
+  SharedComment,
 } from "../types/workspace";
 import {
   credentialBadgeClasses,
   credentialLabel,
   generateSimulatedAnswer,
+  nowTimeLabel,
 } from "../utils/format";
 
 const DEFAULT_SCORES: EvaluationScores = {
@@ -26,8 +44,12 @@ export default function CouncilView() {
   const {
     activeWorkspace,
     permittedModels,
+    connections,
     councilSeedPrompt,
     recordCreditLifecycle,
+    limitPolicy,
+    setActiveNav,
+    createNewConversation,
   } = useWorkspace();
 
   const [prompt, setPrompt] = useState(councilSeedPrompt);
@@ -36,24 +58,72 @@ export default function CouncilView() {
   );
   const [evalStyle, setEvalStyle] = useState("Technical Accuracy & Clarity");
   const [blindReview, setBlindReview] = useState(true);
+
+  // 3 Models: A & B work on prompt; Model C synthesizes + writes a better prompt from A & B
   const [modelARef, setModelARef] = useState(
     permittedModels[0]?.modelRef ?? "openai:gpt-4.1",
   );
+  const [sourceA, setSourceA] = useState<AccessSource>("platform");
   const [modelBRef, setModelBRef] = useState(
     permittedModels[1]?.modelRef ?? permittedModels[0]?.modelRef ?? "anthropic:claude-sonnet-4",
   );
-  const [runJudgeStage, setRunJudgeStage] = useState(true);
-  const [runFinalReviewer, setRunFinalReviewer] = useState(true);
+  const [sourceB, setSourceB] = useState<AccessSource>("platform");
+  const [modelCRef, setModelCRef] = useState(
+    permittedModels[2]?.modelRef ?? permittedModels[0]?.modelRef ?? "google:gemini-2.5-pro",
+  );
+  const [sourceC, setSourceC] = useState<AccessSource>("platform");
+
+  // Time limit & All AI credit limits
+  const [timeLimitSec, setTimeLimitSec] = useState<number>(30);
+  const [secondsLeft, setSecondsLeft] = useState<number>(30);
+  const [councilCreditCap, setCouncilCreditCap] = useState<number>(15);
+  const [simulateSlowModelB, setSimulateSlowModelB] = useState<boolean>(false);
+  const [limitError, setLimitError] = useState<string | null>(null);
 
   const [candidates, setCandidates] = useState<[CouncilCandidate, CouncilCandidate] | null>(
     null,
   );
+  const [modelCResult, setModelCResult] = useState<CouncilSynthesizerResult | null>(null);
   const [decision, setDecision] = useState<CouncilDecision>(null);
-  const [judgeNotes, setJudgeNotes] = useState<string | null>(null);
+  const [runFinalReviewer, setRunFinalReviewer] = useState(true);
   const [reviewerNotes, setReviewerNotes] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
 
-  const timerRef = useRef<number | null>(null);
+  // Figma-style comments & versions
+  const [comments, setComments] = useState<SharedComment[]>([
+    {
+      id: "cc-1",
+      author: "Riya Sharma",
+      initials: "RS",
+      color: "#0ea5e9",
+      target: "Model C (Better Prompt)",
+      text: "Try tightening the prompt to ask for explicit Postgres ledger isolation tests.",
+      time: "12m ago",
+      resolved: false,
+    },
+  ]);
+  const [versions, setVersions] = useState<
+    Array<{ id: string; label: string; time: string; author: string; promptText: string }>
+  >([
+    {
+      id: "v-1",
+      label: "v1 · Initial Council prompt",
+      time: "25m ago",
+      author: "Indrajeet Kumar",
+      promptText: councilSeedPrompt,
+    },
+  ]);
+
+  const streamTimerRef = useRef<number | null>(null);
+  const countdownTimerRef = useRef<number | null>(null);
+
+  const allowedSources: AccessSource[] = useMemo(() => {
+    const base: AccessSource[] = ["platform"];
+    if (connections.some((c) => c.status === "valid")) {
+      base.push(activeWorkspace.type === "personal" ? "personal_byok" : "team_byok");
+    }
+    return base;
+  }, [activeWorkspace.type, connections]);
 
   useEffect(() => {
     setPrompt(councilSeedPrompt);
@@ -61,55 +131,125 @@ export default function CouncilView() {
 
   useEffect(() => {
     return () => {
-      if (timerRef.current) window.clearInterval(timerRef.current);
+      if (streamTimerRef.current) window.clearInterval(streamTimerRef.current);
+      if (countdownTimerRef.current) window.clearInterval(countdownTimerRef.current);
     };
   }, []);
 
-  function resolveSourceForModel(): AccessSource {
-    return activeWorkspace.type === "team" ? "team_byok" : "platform";
+  const specA = permittedModels.find((m) => m.modelRef === modelARef) ?? permittedModels[0];
+  const specB =
+    permittedModels.find((m) => m.modelRef === modelBRef) ??
+    permittedModels[1] ??
+    permittedModels[0];
+  const specC =
+    permittedModels.find((m) => m.modelRef === modelCRef) ??
+    permittedModels[2] ??
+    permittedModels[0];
+
+  const estCreditsA = sourceA === "platform" ? (specA?.creditCostPer1k ?? 3) : 0;
+  const estCreditsB = sourceB === "platform" ? (specB?.creditCostPer1k ?? 3) : 0;
+  const estCreditsC = sourceC === "platform" ? (specC?.creditCostPer1k ?? 3) : 0;
+  const totalEstCredits = estCreditsA + estCreditsB + estCreditsC;
+  const totalEstInr =
+    (sourceA === "platform" ? 0 : 0.25) +
+    (sourceB === "platform" ? 0 : 0.25) +
+    (sourceC === "platform" ? 0 : 0.22);
+
+  function clearTimers() {
+    if (streamTimerRef.current) {
+      window.clearInterval(streamTimerRef.current);
+      streamTimerRef.current = null;
+    }
+    if (countdownTimerRef.current) {
+      window.clearInterval(countdownTimerRef.current);
+      countdownTimerRef.current = null;
+    }
   }
 
-  function startComparison() {
-    if (!prompt.trim() || isRunning) return;
+  function stopRun(timedOut = false) {
+    clearTimers();
+    setIsRunning(false);
+    setCandidates((prev) =>
+      prev
+        ? [
+            prev[0].status === "streaming"
+              ? { ...prev[0], status: timedOut ? "timed_out" : "completed" }
+              : prev[0],
+            prev[1].status === "streaming"
+              ? { ...prev[1], status: timedOut ? "timed_out" : "completed" }
+              : prev[1],
+          ]
+        : null,
+    );
+    setModelCResult((prev) =>
+      prev && prev.status === "streaming"
+        ? { ...prev, status: timedOut ? "timed_out" : "completed" }
+        : prev,
+    );
+    if (timedOut) {
+      setLimitError(
+        `Time limit (${timeLimitSec}s) reached. Partial outputs preserved and only completed tokens were metered.`,
+      );
+    }
+  }
+
+  function runCouncilWithPrompt(promptToRun: string) {
+    if (!promptToRun.trim() || isRunning) return;
+
+    // Enforce all AI credit limits before running!
+    if (totalEstCredits > councilCreditCap) {
+      setLimitError(
+        `Estimated 3-model cost (${totalEstCredits} cr) exceeds your Council Credit Limit (${councilCreditCap} cr). Raise the Council limit or switch a model to BYOK.`,
+      );
+      return;
+    }
+    if (totalEstCredits > activeWorkspace.platformCreditsRemaining) {
+      setLimitError(
+        `Insufficient six-hour platform credits (${activeWorkspace.platformCreditsRemaining} cr remaining, ${totalEstCredits} cr required). Switch a model to BYOK or refresh credits.`,
+      );
+      return;
+    }
+    if (limitPolicy.taskMaxCalls < 3) {
+      setLimitError("Workspace policy requires at least 3 model calls for 3-model AI Council.");
+      return;
+    }
+
+    setLimitError(null);
     setDecision(null);
-    setJudgeNotes(null);
     setReviewerNotes(null);
     setIsRunning(true);
-
-    const specA = permittedModels.find((m) => m.modelRef === modelARef) ?? permittedModels[0];
-    const specB =
-      permittedModels.find((m) => m.modelRef === modelBRef) ??
-      permittedModels[1] ??
-      permittedModels[0];
-    const srcA = resolveSourceForModel();
-    const srcB: AccessSource = "platform";
+    setSecondsLeft(timeLimitSec);
 
     const fullA = generateSimulatedAnswer(
-      prompt,
+      promptToRun,
       specA.name,
-      srcA,
+      sourceA,
       activeWorkspace.name,
-      "Candidate A",
+      "Worker Model A",
     );
     const fullB = generateSimulatedAnswer(
-      `${prompt} (${evalStyle})`,
+      `${promptToRun} (${evalStyle})`,
       specB.name,
-      srcB,
+      sourceB,
       activeWorkspace.name,
-      "Candidate B",
+      "Worker Model B",
     );
+
+    const betterPromptText = `${promptToRun.trim()}\n\nConstraints refined by ${specC.name} from Model A & Model B:\n1. Separate platform 6-hour credit ledger rows (reserve/debit/release) from upstream provider RPM/TPM limits.\n2. Specify exact workspace isolation rules (${activeWorkspace.name} scope) and require explicit consent on any payer change.\n3. Return concrete acceptance checks, edge cases, and estimated token budget.`;
+
+    const synthAnswer = `[3rd Model Synthesis · ${specC.name}]\n• Strongest overlap between Model A (${specA.name}) and Model B (${specB.name}): strict workspace data scoping + atomic credit reservation before streaming.\n• Missing gap caught by ${specC.name}: neither worker explicitly bounded retry attempts on partial 429 failures. Cap fallback to 1 bounded attempt.\n• Action: Use the refined prompt below to re-run or continue in Chat.`;
 
     const initA: CouncilCandidate = {
       slot: "A",
       modelRef: specA.modelRef,
       modelName: specA.name,
       providerName: specA.providerName,
-      accessSource: srcA,
+      accessSource: sourceA,
       status: "streaming",
       output: "",
       tokens: 0,
-      creditsUsed: srcA === "platform" ? specA.creditCostPer1k : 0,
-      costInr: srcA === "platform" ? 0 : 0.29,
+      creditsUsed: estCreditsA,
+      costInr: sourceA === "platform" ? 0 : 0.25,
       scores: { ...DEFAULT_SCORES },
     };
 
@@ -118,22 +258,49 @@ export default function CouncilView() {
       modelRef: specB.modelRef,
       modelName: specB.name,
       providerName: specB.providerName,
-      accessSource: srcB,
+      accessSource: sourceB,
       status: "streaming",
       output: "",
       tokens: 0,
-      creditsUsed: specB.creditCostPer1k,
-      costInr: 0,
+      creditsUsed: estCreditsB,
+      costInr: sourceB === "platform" ? 0 : 0.25,
       scores: { ...DEFAULT_SCORES, completeness: 5 },
     };
 
     setCandidates([initA, initB]);
+    setModelCResult({
+      modelRef: specC.modelRef,
+      modelName: specC.name,
+      providerName: specC.providerName,
+      accessSource: sourceC,
+      status: "idle",
+      synthesizedAnswer: "",
+      betterPrompt: "",
+      rationale: "",
+      tokens: 0,
+      creditsUsed: estCreditsC,
+      costInr: sourceC === "platform" ? 0 : 0.22,
+    });
+
+    // Countdown timer enforcing timeLimitSec
+    let remaining = timeLimitSec;
+    countdownTimerRef.current = window.setInterval(() => {
+      remaining -= 1;
+      setSecondsLeft(Math.max(0, remaining));
+      if (remaining <= 0) {
+        stopRun(true);
+      }
+    }, 1000);
 
     let tick = 0;
-    timerRef.current = window.setInterval(() => {
-      tick += 14;
+    let modelCStarted = false;
+    let cTick = 0;
+
+    streamTimerRef.current = window.setInterval(() => {
+      tick += 16;
+      const bProgress = simulateSlowModelB ? Math.floor(tick * 0.14) : tick;
       const doneA = tick >= fullA.length;
-      const doneB = tick >= fullB.length;
+      const doneB = bProgress >= fullB.length;
 
       setCandidates([
         {
@@ -144,58 +311,91 @@ export default function CouncilView() {
         },
         {
           ...initB,
-          output: fullB.slice(0, tick),
+          output: fullB.slice(0, bProgress),
           status: doneB ? "completed" : "streaming",
-          tokens: Math.min(370, Math.round(tick / 2)),
+          tokens: Math.min(360, Math.round(bProgress / 2)),
         },
       ]);
 
+      // Start Model C once both A & B finish
       if (doneA && doneB) {
-        if (timerRef.current) window.clearInterval(timerRef.current);
-        timerRef.current = null;
-        setIsRunning(false);
+        if (!modelCStarted) {
+          modelCStarted = true;
+        }
+        cTick += 18;
+        const doneC = cTick >= synthAnswer.length;
 
-        recordCreditLifecycle({
-          modelRef: specA.modelRef,
-          accessSource: srcA,
-          reservedCredits: initA.creditsUsed + 2,
-          actualCredits: initA.creditsUsed,
-          tokens: 340,
-          estimatedCostInr: initA.costInr,
-          latencyMs: 960,
-          reference: "AI Council Model A",
+        setModelCResult({
+          modelRef: specC.modelRef,
+          modelName: specC.name,
+          providerName: specC.providerName,
+          accessSource: sourceC,
+          status: doneC ? "completed" : "streaming",
+          synthesizedAnswer: synthAnswer.slice(0, cTick),
+          betterPrompt: doneC ? betterPromptText : "Crafting better prompt from Model A & B answers...",
+          rationale: doneC
+            ? `Model C (${specC.name}) inspected both worker outputs and tightened missing constraints into a sharper prompt.`
+            : "",
+          tokens: Math.min(310, Math.round(cTick / 2)),
+          creditsUsed: estCreditsC,
+          costInr: sourceC === "platform" ? 0 : 0.22,
         });
 
-        recordCreditLifecycle({
-          modelRef: specB.modelRef,
-          accessSource: srcB,
-          reservedCredits: initB.creditsUsed + 2,
-          actualCredits: initB.creditsUsed,
-          tokens: 370,
-          estimatedCostInr: 0,
-          latencyMs: 1090,
-          reference: "AI Council Model B",
-        });
+        if (doneC) {
+          clearTimers();
+          setIsRunning(false);
+
+          // Record all 3 models in the ledger & usage events
+          recordCreditLifecycle({
+            modelRef: specA.modelRef,
+            accessSource: sourceA,
+            reservedCredits: estCreditsA + 1,
+            actualCredits: estCreditsA,
+            tokens: 340,
+            estimatedCostInr: initA.costInr,
+            latencyMs: 920,
+            reference: "AI Council Worker A",
+          });
+          recordCreditLifecycle({
+            modelRef: specB.modelRef,
+            accessSource: sourceB,
+            reservedCredits: estCreditsB + 1,
+            actualCredits: estCreditsB,
+            tokens: 360,
+            estimatedCostInr: initB.costInr,
+            latencyMs: 1040,
+            reference: "AI Council Worker B",
+          });
+          recordCreditLifecycle({
+            modelRef: specC.modelRef,
+            accessSource: sourceC,
+            reservedCredits: estCreditsC + 1,
+            actualCredits: estCreditsC,
+            tokens: 310,
+            estimatedCostInr: sourceC === "platform" ? 0 : 0.22,
+            latencyMs: 880,
+            reference: "AI Council Model C (Synthesizer & Better Prompt)",
+          });
+
+          if (runFinalReviewer) {
+            setReviewerNotes(
+              "Final Reviewer Check: All 3 models respected workspace isolation and credit caps. No unsupported claims found.",
+            );
+          }
+
+          setVersions((prev) => [
+            {
+              id: `v-${Date.now()}`,
+              label: `v${prev.length + 1} · 3-model run (${totalEstCredits} cr)`,
+              time: nowTimeLabel(),
+              author: "Indrajeet Kumar",
+              promptText: promptToRun,
+            },
+            ...prev,
+          ]);
+        }
       }
-    }, 28);
-  }
-
-  function handleDecision(choice: CouncilDecision) {
-    setDecision(choice);
-    if (!candidates) return;
-
-    if ((choice === "judge" || runJudgeStage) && !judgeNotes) {
-      setJudgeNotes(
-        `Judge Assessment (${evalStyle}): Both candidates preserve workspace credential isolation. ${
-          choice === "A" ? "Model A" : "Model B"
-        } provided stronger concrete guardrails for atomic credit reservation and explicit payer consent. Caveat: verify upstream provider RPM caps under concurrent load.`,
-      );
-    }
-    if (runFinalReviewer && !reviewerNotes) {
-      setReviewerNotes(
-        "Final Reviewer Check: Zero unsupported claims detected. Pricing wording avoids 'unlimited AI' and keeps provider invoices as source of truth.",
-      );
-    }
+    }, 35);
   }
 
   function updateScore(slot: 0 | 1, field: keyof EvaluationScores, value: number) {
@@ -208,44 +408,181 @@ export default function CouncilView() {
     setCandidates(copy);
   }
 
-  const revealNames = !blindReview || decision !== null;
+  const revealNames = !blindReview || decision !== null || modelCResult?.status === "completed";
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Header + Prompt Panel */}
+    <div className="flex flex-col gap-5">
+      {/* Figma-Style Multiplayer Shared Bar */}
+      <FigmaShareBar
+        resourceTitle="AI Council · 3-Model Canvas"
+        comments={comments}
+        onAddComment={(target, text) =>
+          setComments((prev) => [
+            {
+              id: `cc-${Date.now()}`,
+              author: "Indrajeet Kumar",
+              initials: "IK",
+              color: "#5c32a6",
+              target,
+              text,
+              time: "Just now",
+              resolved: false,
+            },
+            ...prev,
+          ])
+        }
+        onToggleResolveComment={(id) =>
+          setComments((prev) =>
+            prev.map((c) => (c.id === id ? { ...c, resolved: !c.resolved } : c)),
+          )
+        }
+        versions={versions}
+        onRestoreVersion={(id) => {
+          const found = versions.find((v) => v.id === id);
+          if (found) setPrompt(found.promptText);
+        }}
+      />
+
+      {/* Council Header, 3-Model Config, Timer & Credit Limits */}
       <section className="rounded-[24px] border border-[#e2dbee] bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-[12px] font-bold uppercase tracking-[1.6px] text-[#5c32a6]">
-              02 / AI COUNCIL
+              02 / AI COUNCIL (3 MODELS)
             </p>
             <h1 className="mt-1 font-display text-[28px] sm:text-[34px] font-extrabold tracking-[-1px] text-[#20182d]">
-              Two-Model Comparison & Judge Review
+              Two Workers + Third Prompt-Refiner & Synthesizer
             </h1>
             <p className="mt-1 text-[14px] text-[#534b60]">
-              Run two models in parallel, score blindly across five dimensions, and invoke a Judge
-              + Final Reviewer pass.
+              Models A & B answer in parallel. Model C reviews both answers, synthesizes the best
+              response, and generates a <strong>better prompt</strong> you can re-run immediately.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setBlindReview((b) => !b)}
-            className={`inline-flex items-center gap-2 rounded-[100px] border px-4 py-2 text-[13px] font-bold transition-colors ${
-              blindReview
-                ? "border-[#5c32a6] bg-[#eee7fb] text-[#5c32a6]"
-                : "border-[#e2dbee] bg-[#f9f8fc] text-[#534b60]"
-            }`}
-          >
-            {blindReview ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            Blind Review: {blindReview ? "ON" : "OFF"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setBlindReview((b) => !b)}
+              className={`inline-flex items-center gap-2 rounded-[100px] border px-4 py-2 text-[12.5px] font-bold transition-colors ${
+                blindReview
+                  ? "border-[#5c32a6] bg-[#eee7fb] text-[#5c32a6]"
+                  : "border-[#e2dbee] bg-[#f9f8fc] text-[#534b60]"
+              }`}
+            >
+              {blindReview ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              Blind Review: {blindReview ? "ON" : "OFF"}
+            </button>
+          </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Time Limit & All-AI Credit Limits Bar */}
+        <div className="mt-5 grid grid-cols-1 gap-3 rounded-[20px] border border-[#e2dbee] bg-[#f0ebf8]/75 p-4 md:grid-cols-3">
+          {/* Settable Time Limit */}
+          <div className="rounded-[14px] border border-[#e2dbee] bg-white p-3">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[1.2px] text-[#5c32a6]">
+                <Clock className="size-3.5" />
+                Council Time Limit
+              </span>
+              <span className="font-mono text-[12px] font-bold text-[#20182d]">
+                {isRunning ? `${secondsLeft}s left` : `${timeLimitSec}s max`}
+              </span>
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <select
+                aria-label="Council time limit in seconds"
+                value={timeLimitSec}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setTimeLimitSec(val);
+                  setSecondsLeft(val);
+                }}
+                disabled={isRunning}
+                className="flex-1 rounded-full border border-[#e2dbee] bg-[#f9f8fc] px-3 py-1.5 text-[12.5px] font-bold text-[#20182d]"
+              >
+                <option value={5}>5 seconds (strict)</option>
+                <option value={15}>15 seconds</option>
+                <option value={30}>30 seconds</option>
+                <option value={60}>60 seconds</option>
+                <option value={90}>90 seconds</option>
+              </select>
+              <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#534b60]">
+                <input
+                  type="checkbox"
+                  checked={simulateSlowModelB}
+                  onChange={(e) => setSimulateSlowModelB(e.target.checked)}
+                  className="accent-[#5c32a6]"
+                />
+                Slow B
+              </label>
+            </div>
+          </div>
+
+          {/* Council Credit Cap */}
+          <div className="rounded-[14px] border border-[#e2dbee] bg-white p-3">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[1.2px] text-[#5c32a6]">
+                <Gauge className="size-3.5" />
+                Council Credit Cap
+              </span>
+              <span
+                className={`text-[12px] font-bold ${
+                  totalEstCredits > councilCreditCap ? "text-rose-600" : "text-emerald-700"
+                }`}
+              >
+                Est: {totalEstCredits} / {councilCreditCap} cr
+              </span>
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                aria-label="Council credit cap"
+                type="number"
+                min={1}
+                max={200}
+                value={councilCreditCap}
+                onChange={(e) => setCouncilCreditCap(Number(e.target.value) || 1)}
+                disabled={isRunning}
+                className="w-24 rounded-full border border-[#e2dbee] bg-[#f9f8fc] px-3 py-1.5 text-[12.5px] font-bold text-[#20182d]"
+              />
+              <span className="text-[11.5px] text-[#534b60]">
+                Balance: <strong>{activeWorkspace.platformCreditsRemaining} cr</strong>
+              </span>
+            </div>
+          </div>
+
+          {/* All Workspace Limits Summary */}
+          <div className="rounded-[14px] border border-[#e2dbee] bg-white p-3 text-[12px]">
+            <p className="text-[11px] font-bold uppercase tracking-[1.2px] text-[#5c32a6]">
+              Active AI Limits ({activeWorkspace.name})
+            </p>
+            <div className="mt-1.5 space-y-0.5 text-[#534b60]">
+              <p>
+                Max output: <strong className="text-[#20182d]">{limitPolicy.maxOutputTokens} tok</strong>{" "}
+                · Max calls: <strong className="text-[#20182d]">{limitPolicy.taskMaxCalls}</strong>
+              </p>
+              <p>
+                3-Model Breakdown:{" "}
+                <strong className="text-[#20182d]">
+                  {estCreditsA}+{estCreditsB}+{estCreditsC} cr
+                </strong>{" "}
+                · BYOK: <strong className="text-[#20182d]">₹{totalEstInr.toFixed(2)}</strong>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {limitError && (
+          <div className="mt-4 flex items-center gap-2.5 rounded-[16px] border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium text-amber-900">
+            <AlertTriangle className="size-4 shrink-0" />
+            <span>{limitError}</span>
+          </div>
+        )}
+
+        {/* Prompt + Context */}
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div>
             <label className="text-[12px] font-bold uppercase tracking-[1.2px] text-[#534b60]">
-              Editable Prompt
+              Prompt for Model A & Model B
             </label>
             <textarea
               rows={3}
@@ -256,7 +593,7 @@ export default function CouncilView() {
           </div>
           <div>
             <label className="text-[12px] font-bold uppercase tracking-[1.2px] text-[#534b60]">
-              Workspace Context & Evaluation Style
+              Context & Evaluation Style
             </label>
             <textarea
               rows={2}
@@ -277,65 +614,101 @@ export default function CouncilView() {
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#e2dbee] pt-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <select
-              aria-label="Model A"
-              value={modelARef}
-              onChange={(e) => setModelARef(e.target.value)}
-              className="rounded-full border border-[#e2dbee] bg-[#f9f8fc] px-3.5 py-2 text-[13px] font-bold text-[#20182d]"
+        {/* 3 Model Selectors + Run/Stop Button */}
+        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#e2dbee] pt-4 md:grid-cols-3">
+          {[
+            {
+              label: "Model A (Worker 1)",
+              refVal: modelARef,
+              setRef: setModelARef,
+              srcVal: sourceA,
+              setSrc: setSourceA,
+            },
+            {
+              label: "Model B (Worker 2)",
+              refVal: modelBRef,
+              setRef: setModelBRef,
+              srcVal: sourceB,
+              setSrc: setSourceB,
+            },
+            {
+              label: "Model C (Synthesizer + Better Prompt)",
+              refVal: modelCRef,
+              setRef: setModelCRef,
+              srcVal: sourceC,
+              setSrc: setSourceC,
+            },
+          ].map((slot) => (
+            <div
+              key={slot.label}
+              className="flex flex-col gap-1.5 rounded-[16px] border border-[#e2dbee] bg-[#f9f8fc] p-3"
             >
-              {permittedModels.map((m) => (
-                <option key={m.modelRef} value={m.modelRef}>
-                  Model A: {m.providerName} · {m.name}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Model B"
-              value={modelBRef}
-              onChange={(e) => setModelBRef(e.target.value)}
-              className="rounded-full border border-[#e2dbee] bg-[#f9f8fc] px-3.5 py-2 text-[13px] font-bold text-[#20182d]"
-            >
-              {permittedModels.map((m) => (
-                <option key={m.modelRef} value={m.modelRef}>
-                  Model B: {m.providerName} · {m.name}
-                </option>
-              ))}
-            </select>
-            <label className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#534b60]">
-              <input
-                type="checkbox"
-                checked={runJudgeStage}
-                onChange={(e) => setRunJudgeStage(e.target.checked)}
-                className="accent-[#5c32a6]"
-              />
-              Judge stage
-            </label>
-            <label className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#534b60]">
-              <input
-                type="checkbox"
-                checked={runFinalReviewer}
-                onChange={(e) => setRunFinalReviewer(e.target.checked)}
-                className="accent-[#5c32a6]"
-              />
-              Final reviewer
-            </label>
-          </div>
+              <span className="text-[11px] font-bold uppercase tracking-[1.2px] text-[#5c32a6]">
+                {slot.label}
+              </span>
+              <select
+                value={slot.refVal}
+                onChange={(e) => slot.setRef(e.target.value)}
+                disabled={isRunning}
+                className="rounded-full border border-[#e2dbee] bg-white px-3 py-1.5 text-[12.5px] font-semibold text-[#20182d]"
+              >
+                {permittedModels.map((m) => (
+                  <option key={m.modelRef} value={m.modelRef}>
+                    {m.providerName} · {m.name} ({m.creditCostPer1k} cr)
+                  </option>
+                ))}
+              </select>
+              <select
+                value={slot.srcVal}
+                onChange={(e) => slot.setSrc(e.target.value as AccessSource)}
+                disabled={isRunning}
+                className="rounded-full border border-[#e2dbee] bg-white px-3 py-1 text-[11.5px] font-bold text-[#5c32a6]"
+              >
+                {allowedSources.map((s) => (
+                  <option key={s} value={s}>
+                    {credentialLabel(s)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
 
-          <button
-            type="button"
-            onClick={startComparison}
-            disabled={isRunning || !prompt.trim()}
-            className="inline-flex items-center gap-2 rounded-[100px] bg-[#5c32a6] px-5 py-2.5 text-[13.5px] font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-          >
-            <Play className="size-4 fill-current" />
-            {isRunning ? "Running parallel models..." : "Run AI Council"}
-          </button>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-[#534b60]">
+            <input
+              type="checkbox"
+              checked={runFinalReviewer}
+              onChange={(e) => setRunFinalReviewer(e.target.checked)}
+              className="accent-[#5c32a6]"
+            />
+            Run final reviewer compliance check
+          </label>
+
+          {isRunning ? (
+            <button
+              type="button"
+              onClick={() => stopRun(false)}
+              className="inline-flex items-center gap-2 rounded-[100px] bg-rose-600 px-5 py-2.5 text-[13.5px] font-bold text-white"
+            >
+              <Square className="size-3.5 fill-current" />
+              Stop ({secondsLeft}s left)
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => runCouncilWithPrompt(prompt)}
+              disabled={!prompt.trim()}
+              className="inline-flex items-center gap-2 rounded-[100px] bg-[#5c32a6] px-6 py-2.5 text-[13.5px] font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              <Play className="size-4 fill-current" />
+              Run 3-Model AI Council
+            </button>
+          )}
         </div>
       </section>
 
-      {/* Two-Model Cards Side by Side */}
+      {/* Workers A & B Side by Side */}
       {candidates && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {candidates.map((cand, idx) => (
@@ -352,10 +725,12 @@ export default function CouncilView() {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e2dbee] pb-3">
                   <div>
                     <p className="text-[11px] font-bold uppercase tracking-[1.4px] text-[#5c32a6]">
-                      Candidate {cand.slot}
+                      Worker Model {cand.slot}
                     </p>
                     <h2 className="text-[18px] font-bold text-[#20182d]">
-                      {revealNames ? `${cand.providerName} · ${cand.modelName}` : "Blind Candidate (Hidden)"}
+                      {revealNames
+                        ? `${cand.providerName} · ${cand.modelName}`
+                        : "Blind Candidate (Hidden)"}
                     </h2>
                   </div>
                   <div className="flex items-center gap-2">
@@ -366,18 +741,23 @@ export default function CouncilView() {
                     >
                       {credentialLabel(cand.accessSource)}
                     </span>
-                    <span className="rounded-full bg-[#f0ebf8] px-2.5 py-0.5 text-[11px] font-bold text-[#5c32a6]">
-                      {cand.status}
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        cand.status === "timed_out"
+                          ? "bg-rose-100 text-rose-700"
+                          : "bg-[#f0ebf8] text-[#5c32a6]"
+                      }`}
+                    >
+                      {cand.status === "timed_out" ? "Timed out" : cand.status}
                     </span>
                   </div>
                 </div>
 
-                <div className="mt-3 min-h-[160px] whitespace-pre-wrap text-[14px] leading-[22px] text-[#20182d]">
+                <div className="mt-3 min-h-[140px] whitespace-pre-wrap text-[14px] leading-[22px] text-[#20182d]">
                   {cand.output}
                 </div>
               </div>
 
-              {/* 5 Evaluation Dimensions */}
               <div className="border-t border-[#e2dbee] pt-3">
                 <div className="flex items-center justify-between text-[12px] text-[#534b60]">
                   <span>
@@ -388,7 +768,7 @@ export default function CouncilView() {
                   </span>
                   <span className="font-bold text-[#5c32a6]">Score 1–5</span>
                 </div>
-                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {(
                     [
                       ["correctness", "Correctness"],
@@ -425,89 +805,145 @@ export default function CouncilView() {
         </div>
       )}
 
-      {/* Decision Area + Judge + Final Reviewer */}
-      {candidates && !isRunning && (
-        <section className="rounded-[24px] border border-[#e2dbee] bg-[#f0ebf8]/80 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-[12px] font-bold uppercase tracking-[1.5px] text-[#5c32a6]">
-                Decision & Synthesis
-              </p>
-              <h3 className="text-[20px] font-bold text-[#20182d]">
-                Select preferred answer or invoke Judge
-              </h3>
+      {/* Model C: 3rd Model Synthesis + Better Prompt Generator */}
+      {modelCResult && modelCResult.status !== "idle" && (
+        <section
+          className="rounded-[24px] p-6 text-white shadow-[0_20px_48px_-14px_rgba(36,23,56,0.5)]"
+          style={{
+            backgroundImage:
+              "linear-gradient(145.48deg, rgb(36, 23, 56) 0%, rgb(76, 39, 133) 100%)",
+          }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex size-9 items-center justify-center rounded-2xl bg-white/15 text-[#e4d4ff]">
+                <Wand2 className="size-5" />
+              </span>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[1.5px] text-[#e4d4ff]">
+                  Model C · 3rd Model Synthesizer & Prompt Refiner
+                </p>
+                <h2 className="text-[18px] font-bold">
+                  {modelCResult.providerName} · {modelCResult.modelName}
+                </h2>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  { id: "A", label: "A Preferred" },
-                  { id: "B", label: "B Preferred" },
-                  { id: "tie", label: "Tie" },
-                  { id: "judge", label: "Needs a Judge" },
-                ] as const
-              ).map((btn) => (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onClick={() => handleDecision(btn.id)}
-                  className={`rounded-[100px] border px-4 py-2 text-[13px] font-bold transition-colors ${
-                    decision === btn.id
-                      ? "border-[#5c32a6] bg-[#5c32a6] text-white"
-                      : "border-[#d8cceb] bg-white text-[#20182d] hover:bg-[#eee7fb]"
-                  }`}
-                >
-                  {btn.label}
-                </button>
-              ))}
+            <div className="flex items-center gap-2 text-[12px]">
+              <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 font-bold">
+                {credentialLabel(modelCResult.accessSource)}
+              </span>
+              <span className="rounded-full bg-white/15 px-3 py-1 font-bold">
+                {modelCResult.accessSource === "platform"
+                  ? `${modelCResult.creditsUsed} cr`
+                  : `₹${modelCResult.costInr.toFixed(2)}`}
+              </span>
             </div>
           </div>
 
-          {decision && (
-            <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {judgeNotes && (
-                <div className="rounded-[18px] border border-[#e2dbee] bg-white p-4">
-                  <div className="flex items-center gap-2 text-[#5c32a6]">
-                    <Gavel className="size-4" />
-                    <span className="text-[12px] font-bold uppercase tracking-[1.3px]">
-                      Judge Card
-                    </span>
-                  </div>
-                  <p className="mt-2 text-[13.5px] leading-[21px] text-[#20182d]">{judgeNotes}</p>
-                </div>
-              )}
-              {reviewerNotes && (
-                <div className="rounded-[18px] border border-[#e2dbee] bg-white p-4">
-                  <div className="flex items-center gap-2 text-emerald-700">
-                    <ShieldCheck className="size-4" />
-                    <span className="text-[12px] font-bold uppercase tracking-[1.3px]">
-                      Final Reviewer Pass
-                    </span>
-                  </div>
-                  <p className="mt-2 text-[13.5px] leading-[21px] text-[#20182d]">
-                    {reviewerNotes}
-                  </p>
-                </div>
-              )}
-              <div className="lg:col-span-2 rounded-[18px] border border-emerald-200 bg-emerald-50/70 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-emerald-900">
-                    <CheckCircle2 className="size-4" />
-                    Final Decision Recorded:{" "}
-                    {decision === "A"
-                      ? `${candidates[0].modelName} (A)`
-                      : decision === "B"
-                        ? `${candidates[1].modelName} (B)`
-                        : decision === "tie"
-                          ? "Tie"
-                          : "Judge Resolved"}
-                  </span>
-                  <span className="text-[12px] font-bold text-emerald-800">
-                    Total Run:{" "}
-                    {candidates[0].creditsUsed + candidates[1].creditsUsed} cr · ₹
-                    {(candidates[0].costInr + candidates[1].costInr).toFixed(2)}
-                  </span>
-                </div>
+          <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {/* Synthesized Answer */}
+            <div className="rounded-[18px] border border-white/15 bg-white/[0.07] p-4">
+              <div className="flex items-center gap-2 text-[#e4d4ff]">
+                <Gavel className="size-4" />
+                <span className="text-[12px] font-bold uppercase tracking-[1.3px]">
+                  Combined Answer from A & B
+                </span>
               </div>
+              <p className="mt-2 whitespace-pre-wrap text-[13.5px] leading-[21px] text-white/95">
+                {modelCResult.synthesizedAnswer}
+              </p>
+              {reviewerNotes && (
+                <p className="mt-3 flex items-center gap-1.5 border-t border-white/15 pt-2.5 text-[12px] text-emerald-300">
+                  <ShieldCheck className="size-4 shrink-0" />
+                  {reviewerNotes}
+                </p>
+              )}
+            </div>
+
+            {/* Better Prompt Generated From Their Answers */}
+            <div className="flex flex-col justify-between rounded-[18px] border border-[#c084fc]/40 bg-[#080810]/55 p-4">
+              <div>
+                <div className="flex items-center gap-2 text-[#38bdf8]">
+                  <Sparkles className="size-4" />
+                  <span className="text-[12px] font-bold uppercase tracking-[1.3px]">
+                    Better Prompt (Generated from Model A & B Answers)
+                  </span>
+                </div>
+                <textarea
+                  rows={5}
+                  value={modelCResult.betterPrompt}
+                  onChange={(e) =>
+                    setModelCResult({ ...modelCResult, betterPrompt: e.target.value })
+                  }
+                  className="mt-2.5 w-full rounded-[14px] border border-white/15 bg-white/[0.06] p-3 text-[13px] leading-[19px] text-white focus:border-[#38bdf8] focus:outline-none"
+                />
+                {modelCResult.rationale && (
+                  <p className="mt-1.5 text-[11.5px] text-white/70">{modelCResult.rationale}</p>
+                )}
+              </div>
+
+              {modelCResult.status === "completed" && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPrompt(modelCResult.betterPrompt);
+                      runCouncilWithPrompt(modelCResult.betterPrompt);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[12.5px] font-bold text-[#241738] hover:opacity-90"
+                  >
+                    <Play className="size-3.5 fill-current" />
+                    Re-run Council with Better Prompt
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      createNewConversation(modelCResult.betterPrompt);
+                      setActiveNav("chat");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-[12.5px] font-bold text-white hover:bg-white/20"
+                  >
+                    <Send className="size-3.5" />
+                    Send to Chat
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Decision Controls */}
+          {!isRunning && candidates && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[12px] font-bold text-[#e4d4ff]">Final Preference:</span>
+                {(
+                  [
+                    { id: "A", label: "A Preferred" },
+                    { id: "B", label: "B Preferred" },
+                    { id: "tie", label: "Tie" },
+                    { id: "judge", label: "Use Model C Synthesis" },
+                  ] as const
+                ).map((btn) => (
+                  <button
+                    key={btn.id}
+                    type="button"
+                    onClick={() => setDecision(btn.id)}
+                    className={`rounded-full border px-3.5 py-1.5 text-[12px] font-bold transition-colors ${
+                      decision === btn.id
+                        ? "border-white bg-white text-[#241738]"
+                        : "border-white/25 bg-white/10 text-white hover:bg-white/20"
+                    }`}
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
+              {decision && (
+                <span className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-emerald-300">
+                  <CheckCircle2 className="size-4" />
+                  Total 3-Model Run: {totalEstCredits} cr · ₹{totalEstInr.toFixed(2)}
+                </span>
+              )}
             </div>
           )}
         </section>

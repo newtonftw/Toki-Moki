@@ -170,12 +170,39 @@ export interface CouncilCandidate {
   modelName: string;
   providerName: string;
   accessSource: AccessSource;
-  status: "idle" | "streaming" | "completed" | "failed";
+  status: "idle" | "streaming" | "completed" | "failed" | "timed_out";
   output: string;
   tokens: number;
   creditsUsed: number;
   costInr: number;
   scores: EvaluationScores;
+}
+
+export interface CouncilSynthesizerResult {
+  modelRef: string;
+  modelName: string;
+  providerName: string;
+  accessSource: AccessSource;
+  status: "idle" | "streaming" | "completed" | "timed_out";
+  synthesizedAnswer: string;
+  betterPrompt: string;
+  rationale: string;
+  tokens: number;
+  creditsUsed: number;
+  costInr: number;
+}
+
+export type SharePermission = "edit" | "view";
+
+export interface SharedComment {
+  id: string;
+  author: string;
+  initials: string;
+  color: string;
+  target: string;
+  text: string;
+  time: string;
+  resolved: boolean;
 }
 
 export type CouncilDecision = "A" | "B" | "tie" | "judge" | null;

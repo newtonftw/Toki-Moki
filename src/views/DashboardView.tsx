@@ -234,10 +234,10 @@ export default function DashboardView() {
               </div>
               <div className="mt-4">
                 <h2 className="text-[18px] font-bold tracking-[-0.4px] text-[#20182d]">
-                  Create Project
+                  Shared Canvas
                 </h2>
                 <p className="mt-1 text-[13px] leading-[19px] text-[#534b60]">
-                  Organise saved model answers, prompts, and tasks inside this workspace.
+                  Figma-style shared boards with live collaborators, comments & permissions.
                 </p>
               </div>
             </button>
