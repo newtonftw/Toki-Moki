@@ -45,45 +45,9 @@ export default function DashboardView() {
       100,
   );
 
-  // Team workspace: all AI features live on the Figma-style Canvas, while sidebar stays 4 items
+  // Team workspace: full-bleed Figma-style infinite canvas (with 1-click Full Screen)
   if (activeWorkspace.type === "team") {
-    return (
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[#e2dbee] bg-[#eee7fb]/80 px-5 py-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-[1.5px] text-[#5c32a6]">
-                TEAM WORKSPACE · CANVAS MODE
-              </span>
-              <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[10px] font-bold uppercase text-sky-700">
-                {activeWorkspace.organisationName ?? activeWorkspace.badgeLabel}
-              </span>
-            </div>
-            <h1 className="mt-1 font-display text-[24px] sm:text-[28px] font-extrabold tracking-[-0.8px] text-[#20182d]">
-              {activeWorkspace.name} — Everything on the Canvas
-            </h1>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-[12px]">
-            <span className="rounded-full border border-[#d8cceb] bg-white px-3 py-1.5 font-bold text-[#5c32a6]">
-              {activeWorkspace.platformCreditsRemaining}/{activeWorkspace.platformCreditsTotal} cr left
-            </span>
-            <span className="rounded-full border border-[#d8cceb] bg-white px-3 py-1.5 font-bold text-[#20182d]">
-              BYOK Est: ₹{byokSpendTotal.toFixed(2)}
-            </span>
-            <button
-              type="button"
-              onClick={() => setActiveNav("usage")}
-              className="rounded-full bg-[#5c32a6] px-3.5 py-1.5 font-bold text-white hover:opacity-90"
-            >
-              Usage & Limits →
-            </button>
-          </div>
-        </div>
-
-        <TeamCanvasWorkspace />
-      </div>
-    );
+    return <TeamCanvasWorkspace />;
   }
 
   return (

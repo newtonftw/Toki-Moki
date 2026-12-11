@@ -17,8 +17,9 @@ import TeamMembersView from "./views/TeamMembersView";
 import SettingsView from "./views/SettingsView";
 
 function WorkspaceShell() {
-  const { activeNav } = useWorkspace();
+  const { activeNav, activeWorkspace } = useWorkspace();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const isTeamCanvas = activeWorkspace.type === "team" && activeNav === "dashboard";
 
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden bg-[#f9f8fc]">
@@ -33,7 +34,13 @@ function WorkspaceShell() {
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
 
-          <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <main
+            className={
+              isTeamCanvas
+                ? "flex w-full flex-1 flex-col overflow-hidden p-0"
+                : "mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-8"
+            }
+          >
             {activeNav === "dashboard" && <DashboardView />}
             {activeNav === "chat" && <ChatView />}
             {activeNav === "council" && <CouncilView />}
