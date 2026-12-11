@@ -31,7 +31,7 @@ const NAV_ITEMS: ReadonlyArray<{
   { key: "council", label: "AI Council", icon: Scale },
   { key: "teams", label: "AI Teams", icon: Users2 },
   { key: "tasks", label: "Multi-AI Tasks", icon: GitBranch },
-  { key: "projects", label: "Shared Work", icon: FolderKanban },
+  { key: "projects", label: "Shared Canvas", icon: FolderKanban },
   { key: "connections", label: "Models & API", icon: KeyRound },
   { key: "usage", label: "Usage & Limits", icon: Gauge },
   { key: "members", label: "Team Members", icon: UserCheck },
