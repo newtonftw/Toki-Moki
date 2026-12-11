@@ -105,7 +105,19 @@ interface WorkspaceContextValue {
   resetSixHourWindow: () => void;
 
   aiTeams: AITeam[];
-  updateTeamRoleModel: (teamId: string, roleIndex: number, modelRef: string, accessSource: AccessSource) => void;
+  selectedTeamId: string;
+  setSelectedTeamId: (teamId: string) => void;
+  updateTeamRoleModel: (teamId: string, roleIndex: 0 | 1, modelRef: string, accessSource: AccessSource) => void;
+  createTwoModelTeam: (input: {
+    name: string;
+    description: string;
+    modelARef: string;
+    sourceA: AccessSource;
+    roleA: string;
+    modelBRef: string;
+    sourceB: AccessSource;
+    roleB: string;
+  }) => void;
 
   tasks: MultiAITask[];
   addOrUpdateTask: (task: MultiAITask) => void;
@@ -143,6 +155,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [activeNav, setActiveNav] = useState<NavSection>("dashboard");
   const [workspaces, setWorkspaces] = useState<Workspace[]>(INITIAL_WORKSPACES);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("ws-personal");
+  const [selectedTeamId, setSelectedTeamId] = useState<string>("team-research");
   const [selectedModelRef, setSelectedModelRef] = useState<string>("anthropic:claude-sonnet-4");
   const [selectedAccessSource, setSelectedAccessSource] = useState<AccessSource>("platform");
 
@@ -628,22 +641,61 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   function updateTeamRoleModel(
     teamId: string,
-    roleIndex: number,
+    roleIndex: 0 | 1,
     modelRef: string,
     accessSource: AccessSource,
   ) {
     setAllTeams((prev) =>
-      prev.map((t) =>
-        t.id !== teamId
-          ? t
-          : {
-              ...t,
-              roles: t.roles.map((r, idx) =>
-                idx === roleIndex ? { ...r, modelRef, accessSource } : r,
-              ),
-            },
-      ),
+      prev.map((t) => {
+        if (t.id !== teamId) return t;
+        const nextRoles: [typeof t.roles[0], typeof t.roles[1]] = [
+          roleIndex === 0 ? { ...t.roles[0], modelRef, accessSource } : t.roles[0],
+          roleIndex === 1 ? { ...t.roles[1], modelRef, accessSource } : t.roles[1],
+        ];
+        return { ...t, roles: nextRoles };
+      }),
     );
+  }
+
+  function createTwoModelTeam(input: {
+    name: string;
+    description: string;
+    modelARef: string;
+    sourceA: AccessSource;
+    roleA: string;
+    modelBRef: string;
+    sourceB: AccessSource;
+    roleB: string;
+  }) {
+    const id = `team-${Date.now()}`;
+    const newTeam: AITeam = {
+      id,
+      workspaceId: activeWorkspace.id,
+      name: input.name,
+      templateTag: `2-Model Pair · ${input.roleA} + ${input.roleB}`,
+      description: input.description,
+      roles: [
+        {
+          slot: "Model A",
+          role: input.roleA,
+          responsibility: "Drafts primary output and produces refined final synthesis",
+          exampleOutput: "Primary draft & final answer",
+          modelRef: input.modelARef,
+          accessSource: input.sourceA,
+        },
+        {
+          slot: "Model B",
+          role: input.roleB,
+          responsibility: "Provides parallel perspective and runs critic/verification pass",
+          exampleOutput: "Counter-analysis & review notes",
+          modelRef: input.modelBRef,
+          accessSource: input.sourceB,
+        },
+      ],
+    };
+    setAllTeams((prev) => [newTeam, ...prev]);
+    setSelectedTeamId(id);
+    addAuditLog("ai_team.created", input.name, `models=${input.modelARef},${input.modelBRef}`);
   }
 
   function addOrUpdateTask(task: MultiAITask) {
@@ -756,7 +808,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         recordCreditLifecycle,
         resetSixHourWindow,
         aiTeams,
+        selectedTeamId,
+        setSelectedTeamId,
         updateTeamRoleModel,
+        createTwoModelTeam,
         tasks,
         addOrUpdateTask,
         projects,

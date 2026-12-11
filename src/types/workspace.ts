@@ -181,7 +181,8 @@ export interface CouncilCandidate {
 export type CouncilDecision = "A" | "B" | "tie" | "judge" | null;
 
 export interface AITeamRole {
-  role: "Planner" | "Specialist A" | "Specialist B" | "Critic / Reviewer" | "Synthesizer";
+  slot: "Model A" | "Model B";
+  role: string;
   responsibility: string;
   exampleOutput: string;
   modelRef: string;
@@ -194,7 +195,7 @@ export interface AITeam {
   name: string;
   templateTag: string;
   description: string;
-  roles: AITeamRole[];
+  roles: [AITeamRole, AITeamRole];
 }
 
 export type StageStatus = "queued" | "running" | "succeeded" | "failed" | "skipped";

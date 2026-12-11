@@ -35,6 +35,9 @@ function stageBadge(status: StageStatus) {
 export default function TasksView() {
   const {
     activeWorkspace,
+    aiTeams,
+    selectedTeamId,
+    setSelectedTeamId,
     permittedModels,
     tasks,
     addOrUpdateTask,
@@ -42,7 +45,9 @@ export default function TasksView() {
     limitPolicy,
   } = useWorkspace();
 
-  const [templateName, setTemplateName] = useState("Research Team");
+  const selectedTeam =
+    aiTeams.find((t) => t.id === selectedTeamId) ?? aiTeams[0] ?? null;
+
   const [goalPrompt, setGoalPrompt] = useState(
     "Evaluate whether to use rolling 6-hour windows or fixed UTC windows for our India MVP launch.",
   );
@@ -66,22 +71,34 @@ export default function TasksView() {
     };
   }, []);
 
-  const previewCredits = templateName === "Coding Team" ? 11 : 10;
-  const previewCostInr = activeWorkspace.type === "team" ? 0.85 : 0.32;
+  const modelA = selectedTeam?.roles[0] ?? {
+    slot: "Model A" as const,
+    role: "Builder / Proposer",
+    modelRef: permittedModels[0]?.modelRef ?? "anthropic:claude-sonnet-4",
+    accessSource: "platform" as const,
+  };
+  const modelB = selectedTeam?.roles[1] ?? {
+    slot: "Model B" as const,
+    role: "Critic / Reviewer",
+    modelRef: permittedModels[1]?.modelRef ?? permittedModels[0]?.modelRef ?? "openai:gpt-4.1",
+    accessSource: (activeWorkspace.type === "personal" ? "platform" : "team_byok") as "platform" | "team_byok",
+  };
+
+  const previewCredits =
+    (modelA.accessSource === "platform" ? 5 : 0) +
+    (modelB.accessSource === "platform" ? 5 : 0);
+  const previewCostInr =
+    (modelA.accessSource === "platform" ? 0 : 0.34) +
+    (modelB.accessSource === "platform" ? 0 : 0.38);
 
   function buildInitialStages(): TaskStage[] {
-    const m1 = permittedModels[0]?.modelRef ?? "openai:gpt-4o-mini";
-    const m2 = permittedModels[1]?.modelRef ?? m1;
-    const m3 = permittedModels[2]?.modelRef ?? m1;
-    const src = activeWorkspace.type === "team" ? "team_byok" : "platform";
-
     return [
       {
-        id: "st-plan",
-        title: "Plan sub-questions & policy checks",
-        role: "Planner",
-        modelRef: m1,
-        accessSource: "platform",
+        id: "st-a-parallel",
+        title: "Parallel Draft & Primary Response",
+        role: `Model A · ${modelA.role}`,
+        modelRef: modelA.modelRef,
+        accessSource: modelA.accessSource,
         status: "queued",
         output: "",
         tokens: 0,
@@ -90,13 +107,12 @@ export default function TasksView() {
         durationMs: 0,
       },
       {
-        id: "st-work-a",
-        title: "Parallel analysis A (User clarity)",
-        role: "Specialist A",
-        modelRef: m2,
-        accessSource: src,
+        id: "st-b-parallel",
+        title: "Parallel Counter-Analysis",
+        role: `Model B · ${modelB.role}`,
+        modelRef: modelB.modelRef,
+        accessSource: modelB.accessSource,
         status: "queued",
-        dependsOn: ["st-plan"],
         output: "",
         tokens: 0,
         costInr: 0,
@@ -104,13 +120,13 @@ export default function TasksView() {
         durationMs: 0,
       },
       {
-        id: "st-work-b",
-        title: "Parallel analysis B (Backend ops)",
-        role: "Specialist B",
-        modelRef: m3,
-        accessSource: "platform",
+        id: "st-b-review",
+        title: "Cross-Review & Gap Check",
+        role: `Model B · ${modelB.role}`,
+        modelRef: modelB.modelRef,
+        accessSource: modelB.accessSource,
         status: "queued",
-        dependsOn: ["st-plan"],
+        dependsOn: ["st-a-parallel", "st-b-parallel"],
         output: "",
         tokens: 0,
         costInr: 0,
@@ -118,27 +134,13 @@ export default function TasksView() {
         durationMs: 0,
       },
       {
-        id: "st-review",
-        title: "Critic & edge-case review",
-        role: "Critic / Reviewer",
-        modelRef: m1,
-        accessSource: src,
+        id: "st-a-synth",
+        title: "Refined Final Synthesis",
+        role: `Model A · ${modelA.role}`,
+        modelRef: modelA.modelRef,
+        accessSource: modelA.accessSource,
         status: "queued",
-        dependsOn: ["st-work-a", "st-work-b"],
-        output: "",
-        tokens: 0,
-        costInr: 0,
-        creditsUsed: 0,
-        durationMs: 0,
-      },
-      {
-        id: "st-synth",
-        title: "Synthesize final decision brief",
-        role: "Synthesizer",
-        modelRef: m2,
-        accessSource: "platform",
-        status: "queued",
-        dependsOn: ["st-review"],
+        dependsOn: ["st-b-review"],
         output: "",
         tokens: 0,
         costInr: 0,
@@ -161,7 +163,8 @@ export default function TasksView() {
         finalSynthesis:
           "Synthesis: Fixed UTC 6-hour windows are simpler to explain, audit in `credit_ledger`, and reconcile against provider invoices, while rolling windows feel smoother for individual bursts. Always display the exact next refresh time in the user's local timezone.",
         caveats: [
-          "Bounded to 5 stages (under workspace taskMaxCalls limit of " +
+          `Executed strictly between 2 AI models: ${modelA.modelRef} (Model A) and ${modelB.modelRef} (Model B).`,
+          "Bounded to 4 stages (under workspace taskMaxCalls limit of " +
             limitPolicy.taskMaxCalls +
             ").",
           "No silent payer fallback triggered.",
@@ -255,7 +258,7 @@ export default function TasksView() {
       id: `task-${Date.now()}`,
       workspaceId: activeWorkspace.id,
       title: goalPrompt.slice(0, 52),
-      teamName: templateName,
+      teamName: selectedTeam ? `${selectedTeam.name} (2-Model Pair)` : "2-Model Pair",
       prompt: goalPrompt,
       status: "running",
       createdAt: "Just now",
@@ -334,21 +337,24 @@ export default function TasksView() {
 
         <form onSubmit={handleStartTask} className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="lg:col-span-8 flex flex-col gap-3">
-            <div className="flex flex-wrap gap-2">
-              {["Research Team", "Coding Team", "Content Team", "Decision Team"].map((t) => (
+            <div className="flex flex-wrap items-center gap-2">
+              {aiTeams.map((t) => (
                 <button
-                  key={t}
+                  key={t.id}
                   type="button"
-                  onClick={() => setTemplateName(t)}
+                  onClick={() => setSelectedTeamId(t.id)}
                   className={`rounded-full border px-3.5 py-1.5 text-[12.5px] font-bold transition-colors ${
-                    templateName === t
+                    selectedTeam?.id === t.id
                       ? "border-[#5c32a6] bg-[#eee7fb] text-[#5c32a6]"
                       : "border-[#e2dbee] bg-[#f9f8fc] text-[#534b60]"
                   }`}
                 >
-                  {t}
+                  {t.name}
                 </button>
               ))}
+              <span className="text-[12px] font-semibold text-[#5c32a6]">
+                Pair: {modelA.modelRef} + {modelB.modelRef}
+              </span>
             </div>
             <textarea
               rows={3}
@@ -378,7 +384,7 @@ export default function TasksView() {
                 <div className="flex justify-between">
                   <span className="text-[#534b60]">Bounded stages</span>
                   <span className="font-bold text-[#20182d]">
-                    5 stages (max {limitPolicy.taskMaxCalls})
+                    4 stages · 2 AI models (max {limitPolicy.taskMaxCalls})
                   </span>
                 </div>
                 <div className="flex justify-between">
