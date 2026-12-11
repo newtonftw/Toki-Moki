@@ -1,0 +1,51 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@800&display=swap');
+@import "tailwindcss";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 84px;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #f9f8fc;
+    color: #20182d;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-display {
+  font-family: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Synced sticky header & sidebar ambient glow matching InteractiveBackground */
+:root[data-live-bg] .site-nav-bg {
+  background-color: var(--bg-nav-base, rgb(249 248 252 / 0.9));
+  background-image: var(--bg-glow);
+  background-attachment: fixed;
+  border-color: var(--bg-nav-border, hsla(var(--bg-hue, 262), 45%, 82%, 0.7));
+}
+
+/* Subtle lavender scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d8cceb;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #b79fe0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
