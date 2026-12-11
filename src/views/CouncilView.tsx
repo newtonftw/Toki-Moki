@@ -13,6 +13,9 @@ import {
   Gavel,
   ShieldCheck,
   CheckCircle2,
+  Copy,
+  Check,
+  ArrowRight,
 } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext";
 import GlowBorderCard from "../components/GlowBorderCard";
@@ -39,6 +42,17 @@ const DEFAULT_SCORES: EvaluationScores = {
   relevance: 5,
   instructionFollowing: 4,
 };
+
+interface ModelCSentPrompt {
+  id: string;
+  round: number;
+  senderModel: string;
+  target: "Worker A" | "Worker B" | "Both Workers (A & B)";
+  purpose: string;
+  promptText: string;
+  timestamp: string;
+  status: "Sent to Workers" | "Queued for Re-run";
+}
 
 export default function CouncilView() {
   const {
@@ -88,6 +102,32 @@ export default function CouncilView() {
   const [runFinalReviewer, setRunFinalReviewer] = useState(true);
   const [reviewerNotes, setReviewerNotes] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
+  const [roundNumber, setRoundNumber] = useState(1);
+  const [copiedPromptId, setCopiedPromptId] = useState<string | null>(null);
+  const [sentPromptsLog, setSentPromptsLog] = useState<ModelCSentPrompt[]>([
+    {
+      id: "mc-seed-1",
+      round: 1,
+      senderModel: "google:gemini-2.5-pro",
+      target: "Worker A",
+      purpose: "Tighten Postgres ledger concurrency & row-level locking explanation",
+      promptText:
+        "Refine your answer to show exact SQL transaction isolation for reserving 6-hour platform credits before streaming starts.",
+      timestamp: "03:42 AM",
+      status: "Sent to Workers",
+    },
+    {
+      id: "mc-seed-2",
+      round: 1,
+      senderModel: "google:gemini-2.5-pro",
+      target: "Worker B",
+      purpose: "Address provider RPM/TPM rate-limit vs platform quota separation",
+      promptText:
+        "Expand your response with a fallback decision check ensuring personal BYOK keys are never used silently when platform credits run out.",
+      timestamp: "03:42 AM",
+      status: "Sent to Workers",
+    },
+  ]);
 
   // Figma-style comments & versions
   const [comments, setComments] = useState<SharedComment[]>([
@@ -344,6 +384,48 @@ export default function CouncilView() {
         if (doneC) {
           clearTimers();
           setIsRunning(false);
+
+          const ts = nowTimeLabel();
+          const currentRound = roundNumber;
+          setRoundNumber((r) => r + 1);
+
+          // Log every prompt dispatched by the 3rd model (Model C) to improve the answer
+          const promptForA = `Round ${currentRound} · Model C → ${specA.name}: Your previous draft covered workspace isolation well, but omit no edge cases—specify atomic credit reservation + unused release on early stream stop.`;
+          const promptForB = `Round ${currentRound} · Model C → ${specB.name}: Cross-check ${specA.name}'s proposal for missing 429 fallback rules and confirm provider invoice attribution stays separate.`;
+
+          setSentPromptsLog((prev) => [
+            {
+              id: `mc-${Date.now()}-master`,
+              round: currentRound,
+              senderModel: specC.modelRef,
+              target: "Both Workers (A & B)",
+              purpose: "Master refined prompt synthesized from A & B answers",
+              promptText: betterPromptText,
+              timestamp: ts,
+              status: "Queued for Re-run",
+            },
+            {
+              id: `mc-${Date.now()}-a`,
+              round: currentRound,
+              senderModel: specC.modelRef,
+              target: "Worker A",
+              purpose: "Follow-up prompt to close ledger/stream cancellation gap",
+              promptText: promptForA,
+              timestamp: ts,
+              status: "Sent to Workers",
+            },
+            {
+              id: `mc-${Date.now()}-b`,
+              round: currentRound,
+              senderModel: specC.modelRef,
+              target: "Worker B",
+              purpose: "Follow-up prompt to verify fallback & payer consent",
+              promptText: promptForB,
+              timestamp: ts,
+              status: "Sent to Workers",
+            },
+            ...prev,
+          ]);
 
           // Record all 3 models in the ledger & usage events
           recordCreditLifecycle({
@@ -887,6 +969,13 @@ export default function CouncilView() {
                   <button
                     type="button"
                     onClick={() => {
+                      setSentPromptsLog((prev) =>
+                        prev.map((entry, i) =>
+                          i === 0 && entry.status === "Queued for Re-run"
+                            ? { ...entry, status: "Sent to Workers" }
+                            : entry,
+                        ),
+                      );
                       setPrompt(modelCResult.betterPrompt);
                       runCouncilWithPrompt(modelCResult.betterPrompt);
                     }}
@@ -948,6 +1037,98 @@ export default function CouncilView() {
           )}
         </section>
       )}
+
+      {/* Persistent Log of Every Prompt Sent by the 3rd Model (Model C) */}
+      <section className="rounded-[24px] border border-[#e2dbee] bg-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2dbee] pb-3.5">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[1.5px] text-[#5c32a6]">
+              3rd Model Prompt Log · Complete Trace
+            </p>
+            <h2 className="mt-0.5 text-[20px] font-bold text-[#20182d]">
+              Every Prompt Sent by 3rd Model ({specC?.name}) to Make the Answer Better
+            </h2>
+          </div>
+          <span className="rounded-full bg-[#eee7fb] px-3 py-1 text-[12px] font-bold text-[#5c32a6]">
+            {sentPromptsLog.length} prompts logged
+          </span>
+        </div>
+
+        <div className="mt-4 space-y-3">
+          {sentPromptsLog.map((item) => (
+            <div
+              key={item.id}
+              className="rounded-[18px] border border-[#e2dbee] bg-[#f9f8fc] p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-[#5c32a6] px-2.5 py-0.5 text-[10.5px] font-bold text-white">
+                    Round {item.round}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[#20182d]">
+                    {item.senderModel}
+                    <ArrowRight className="size-3 text-[#5c32a6]" />
+                    {item.target}
+                  </span>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${
+                      item.status === "Sent to Workers"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        : "border-[#d8cceb] bg-[#eee7fb] text-[#5c32a6]"
+                    }`}
+                  >
+                    {item.status}
+                  </span>
+                </div>
+                <span className="text-[11.5px] font-medium text-[#534b60]">
+                  {item.timestamp}
+                </span>
+              </div>
+
+              <p className="mt-1.5 text-[12px] font-semibold text-[#5c32a6]">{item.purpose}</p>
+              <pre className="mt-2 whitespace-pre-wrap rounded-[14px] border border-[#e2dbee] bg-white p-3 font-sans text-[13px] leading-[20px] text-[#20182d]">
+                {item.promptText}
+              </pre>
+
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(item.promptText);
+                    setCopiedPromptId(item.id);
+                    window.setTimeout(() => setCopiedPromptId(null), 1400);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#e2dbee] bg-white px-3 py-1 text-[11.5px] font-bold text-[#534b60] hover:text-[#20182d]"
+                >
+                  {copiedPromptId === item.id ? (
+                    <Check className="size-3 text-emerald-600" />
+                  ) : (
+                    <Copy className="size-3" />
+                  )}
+                  {copiedPromptId === item.id ? "Copied" : "Copy prompt"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSentPromptsLog((prev) =>
+                      prev.map((x) =>
+                        x.id === item.id ? { ...x, status: "Sent to Workers" } : x,
+                      ),
+                    );
+                    setPrompt(item.promptText);
+                    runCouncilWithPrompt(item.promptText);
+                  }}
+                  disabled={isRunning}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#d8cceb] bg-[#eee7fb] px-3 py-1 text-[11.5px] font-bold text-[#5c32a6] hover:bg-[#e2dbee] disabled:opacity-50"
+                >
+                  <Play className="size-3 fill-current" />
+                  Run Workers with This Prompt
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
