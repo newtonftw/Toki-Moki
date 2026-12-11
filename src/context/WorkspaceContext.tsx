@@ -282,6 +282,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setSelectedAccessSource("team_byok");
     } else if (nextWs?.type === "team") {
       setSelectedAccessSource("team_byok");
+      if (!["dashboard", "usage", "members", "settings"].includes(activeNav)) {
+        setActiveNav("dashboard");
+      }
     } else {
       setSelectedAccessSource("platform");
     }

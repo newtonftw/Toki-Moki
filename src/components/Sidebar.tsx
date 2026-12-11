@@ -21,6 +21,17 @@ import type { NavSection, WorkspaceType } from "../types/workspace";
 import { workspaceBadgeClasses } from "../utils/format";
 import TokiOrb from "./TokiOrb";
 
+const TEAM_NAV_ITEMS: ReadonlyArray<{
+  key: NavSection;
+  label: string;
+  icon: typeof LayoutDashboard;
+}> = [
+  { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { key: "usage", label: "Usage", icon: Gauge },
+  { key: "members", label: "Team Members", icon: UserCheck },
+  { key: "settings", label: "Settings", icon: Settings },
+];
+
 const NAV_ITEMS: ReadonlyArray<{
   key: NavSection;
   label: string;
@@ -199,9 +210,9 @@ export default function Sidebar({
           </AnimatePresence>
         </div>
 
-        {/* Navigation links */}
+        {/* Navigation links: strictly 4 items for Team workspace; full nav for Personal & Client */}
         <nav aria-label="Workspace navigation" className="flex flex-col gap-1">
-          {NAV_ITEMS.map((item) => {
+          {(activeWorkspace.type === "team" ? TEAM_NAV_ITEMS : NAV_ITEMS).map((item) => {
             const Icon = item.icon;
             const isSelected = activeNav === item.key;
             return (
