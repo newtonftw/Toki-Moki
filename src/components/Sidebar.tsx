@@ -6,6 +6,7 @@ import {
   FolderPlus,
   MessageSquarePlus,
   Plus,
+  Settings,
   Sparkles,
   X,
 } from "lucide-react";
@@ -22,22 +23,68 @@ interface SidebarProps {
   projects: Project[];
   activeProjectId: string;
   mobileOpen: boolean;
+  enterToSend: boolean;
+  showSuggestions: boolean;
   onSelectProject: (projectId: string) => void;
   onCreateProject: (name: string) => void;
   onNewChat: () => void;
   onCloseMobile: () => void;
+  onEnterToSendChange: (enabled: boolean) => void;
+  onShowSuggestionsChange: (enabled: boolean) => void;
+}
+
+function SettingsToggle({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (enabled: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-2">
+      <div>
+        <p className="text-[12px] font-semibold text-[#40384b]">{label}</p>
+        <p className="mt-0.5 text-[10px] leading-4 text-[#8a8095]">{description}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+          checked ? "bg-[#5c32a6]" : "bg-[#d8d1df]"
+        }`}
+      >
+        <span
+          className={`absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow-sm transition-transform ${
+            checked ? "translate-x-[22px]" : "translate-x-0"
+          }`}
+        />
+      </button>
+    </div>
+  );
 }
 
 function SidebarContent({
   projects,
   activeProjectId,
+  enterToSend,
+  showSuggestions,
   onSelectProject,
   onCreateProject,
   onNewChat,
   onCloseMobile,
+  onEnterToSendChange,
+  onShowSuggestionsChange,
 }: Omit<SidebarProps, "mobileOpen">) {
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [projectName, setProjectName] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   function submitProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -175,6 +222,16 @@ function SidebarContent({
         Add a project
       </button>
 
+      <button
+        type="button"
+        onClick={() => setSettingsOpen(true)}
+        aria-haspopup="dialog"
+        className="mt-4 flex w-full items-center gap-3 rounded-[13px] px-3 py-2.5 text-left text-[12px] font-semibold text-[#534b60] transition hover:bg-[#eee7fb]/70 hover:text-[#5c32a6]"
+      >
+        <Settings className="size-4" />
+        Settings
+      </button>
+
       <div className="mt-5 rounded-[16px] border border-[#e5dff0] bg-white/70 p-3">
         <div className="flex items-center gap-2 text-[#7955ad]">
           <Sparkles className="size-3.5" />
@@ -186,6 +243,97 @@ function SidebarContent({
           Keep every conversation close to the project it belongs to.
         </p>
       </div>
+
+      <AnimatePresence>
+        {settingsOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#20182d]/35 p-4 backdrop-blur-sm"
+            onClick={() => setSettingsOpen(false)}
+          >
+            <motion.section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="workspace-settings-title"
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              onClick={(event) => event.stopPropagation()}
+              className="max-h-[90vh] w-full max-w-[400px] overflow-y-auto rounded-[22px] border border-[#e2dbee] bg-[#fdfcff] p-5 shadow-[0_24px_70px_-20px_rgba(32,24,45,0.42)]"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-[1.4px] text-[#7955ad]">
+                    Workspace
+                  </p>
+                  <h2
+                    id="workspace-settings-title"
+                    className="mt-1 font-display text-[22px] font-extrabold tracking-[-0.5px] text-[#20182d]"
+                  >
+                    Settings
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(false)}
+                  aria-label="Close settings"
+                  className="flex size-8 items-center justify-center rounded-full text-[#776d83] transition hover:bg-[#eee7fb]"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+
+              <section className="mt-5 rounded-[16px] border border-[#e8e2ee] bg-white px-4 py-3">
+                <h3 className="text-[11px] font-extrabold uppercase tracking-[1.1px] text-[#7955ad]">
+                  Chat preferences
+                </h3>
+                <div className="mt-2 divide-y divide-[#f0edf3]">
+                  <SettingsToggle
+                    label="Enter to send"
+                    description="Press Enter to send; Shift + Enter adds a line."
+                    checked={enterToSend}
+                    onChange={onEnterToSendChange}
+                  />
+                  <SettingsToggle
+                    label="Show prompt suggestions"
+                    description="Show starter prompts when a project chat is empty."
+                    checked={showSuggestions}
+                    onChange={onShowSuggestionsChange}
+                  />
+                </div>
+              </section>
+
+              <section className="mt-3 rounded-[16px] border border-[#e8e2ee] bg-white p-4">
+                <h3 className="text-[11px] font-extrabold uppercase tracking-[1.1px] text-[#7955ad]">
+                  Model settings
+                </h3>
+                <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
+                  Claude Fable 5.2 + ChatGPT Luma
+                </p>
+                <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
+                  Hypervesion is not a model. Answers come from the models above;
+                  Further connects them so they can work together.
+                </p>
+                <p className="mt-3 flex items-center gap-2 text-[11px] font-semibold text-[#68419f]">
+                  <Sparkles className="size-3.5" />
+                  Managed by Toki Moki Further
+                </p>
+              </section>
+
+              <section className="mt-3 rounded-[16px] border border-[#e8e2ee] bg-white p-4">
+                <h3 className="text-[11px] font-extrabold uppercase tracking-[1.1px] text-[#7955ad]">
+                  Chat history
+                </h3>
+                <p className="mt-2 text-[11px] leading-[17px] text-[#776d83]">
+                  Chats are grouped by project and kept in this browser tab for the current session.
+                </p>
+              </section>
+            </motion.section>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -194,10 +342,14 @@ export default function Sidebar(props: SidebarProps) {
   const contentProps = {
     projects: props.projects,
     activeProjectId: props.activeProjectId,
+    enterToSend: props.enterToSend,
+    showSuggestions: props.showSuggestions,
     onSelectProject: props.onSelectProject,
     onCreateProject: props.onCreateProject,
     onNewChat: props.onNewChat,
     onCloseMobile: props.onCloseMobile,
+    onEnterToSendChange: props.onEnterToSendChange,
+    onShowSuggestionsChange: props.onShowSuggestionsChange,
   };
 
   return (

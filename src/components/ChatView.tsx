@@ -2,9 +2,12 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import {
   ArrowDown,
   ArrowUp,
+  AlertCircle,
   ChevronDown,
+  LoaderCircle,
   Menu,
   Plus,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import type { ChatMessage, Project } from "../types";
@@ -16,12 +19,21 @@ const SUGGESTIONS = [
   { title: "Write a first draft", prompt: "Help me write a strong first draft for this project." },
 ];
 
+const MODEL_GROUPS = [
+  "Claude Fable 5.2",
+  "ChatGPT Luma",
+] as const;
+
 interface ChatViewProps {
   project: Project;
   messages: ChatMessage[];
-  onSend: (text: string) => void;
+  onSend: (text: string) => Promise<void>;
   onOpenSidebar: () => void;
   onNewChat: () => void;
+  enterToSend: boolean;
+  showSuggestions: boolean;
+  isSending: boolean;
+  errorMessage: string | null;
 }
 
 function MessageBubble({ message }: { message: ChatMessage }) {
@@ -37,7 +49,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
       )}
       <div className={`max-w-[min(78%,680px)] ${isUser ? "text-right" : ""}`}>
         <p className={`mb-1.5 text-[11px] font-bold ${isUser ? "text-[#877d91]" : "text-[#7955ad]"}`}>
-          {isUser ? "You" : "Toki Moki · Preview"}
+          {isUser ? "You" : "Further · Combined response"}
         </p>
         <div
           className={`rounded-[20px] px-4 py-3.5 text-left text-[14px] leading-[1.75] ${
@@ -59,9 +71,14 @@ export default function ChatView({
   onSend,
   onOpenSidebar,
   onNewChat,
+  enterToSend,
+  showSuggestions,
+  isSending,
+  errorMessage,
 }: ChatViewProps) {
   const [draft, setDraft] = useState("");
   const [showScrollButton, setShowScrollButton] = useState(false);
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -81,13 +98,13 @@ export default function ChatView({
     event?.preventDefault();
     const message = draft.trim();
     if (!message) return;
-    onSend(message);
+    void onSend(message);
     setDraft("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (enterToSend && event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       submitMessage();
     }
@@ -156,46 +173,62 @@ export default function ChatView({
                 Bring a question, a half-formed idea, or a big plan. We can figure out the next step together.
               </p>
 
-              <div className="mt-9 grid gap-2.5 sm:grid-cols-3">
-                {SUGGESTIONS.map((suggestion, index) => (
-                  <button
-                    key={suggestion.title}
-                    type="button"
-                    onClick={() => onSend(suggestion.prompt)}
-                    className="group rounded-[17px] border border-[#e7e1ed] bg-white/80 p-4 text-left transition hover:-translate-y-0.5 hover:border-[#cbb9e4] hover:bg-white hover:shadow-[0_10px_26px_-18px_rgba(92,50,166,0.4)]"
-                  >
-                    <span
-                      className={`mb-4 flex size-8 items-center justify-center rounded-[11px] ${
-                        index === 0
-                          ? "bg-[#fce8f3] text-[#c35b91]"
-                          : index === 1
-                            ? "bg-[#e6f0ff] text-[#4e7ec7]"
-                            : "bg-[#eee7fb] text-[#7448bc]"
-                      }`}
+              {showSuggestions && (
+                <div className="mt-9 grid gap-2.5 sm:grid-cols-3">
+                  {SUGGESTIONS.map((suggestion, index) => (
+                    <button
+                      key={suggestion.title}
+                      type="button"
+                      onClick={() => void onSend(suggestion.prompt)}
+                      disabled={isSending}
+                      className="group rounded-[17px] border border-[#e7e1ed] bg-white/80 p-4 text-left transition hover:-translate-y-0.5 hover:border-[#cbb9e4] hover:bg-white hover:shadow-[0_10px_26px_-18px_rgba(92,50,166,0.4)]"
                     >
-                      {index === 0 ? (
-                        <Sparkles className="size-4" />
-                      ) : index === 1 ? (
-                        <ArrowDown className="size-4" />
-                      ) : (
-                        <ArrowUp className="size-4" />
-                      )}
-                    </span>
-                    <span className="block text-[12px] font-bold text-[#352b43]">
-                      {suggestion.title}
-                    </span>
-                    <span className="mt-1 block text-[11px] leading-[17px] text-[#8a8095]">
-                      Start with a simple prompt
-                    </span>
-                  </button>
-                ))}
-              </div>
+                      <span
+                        className={`mb-4 flex size-8 items-center justify-center rounded-[11px] ${
+                          index === 0
+                            ? "bg-[#fce8f3] text-[#c35b91]"
+                            : index === 1
+                              ? "bg-[#e6f0ff] text-[#4e7ec7]"
+                              : "bg-[#eee7fb] text-[#7448bc]"
+                        }`}
+                      >
+                        {index === 0 ? (
+                          <Sparkles className="size-4" />
+                        ) : index === 1 ? (
+                          <ArrowDown className="size-4" />
+                        ) : (
+                          <ArrowUp className="size-4" />
+                        )}
+                      </span>
+                      <span className="block text-[12px] font-bold text-[#352b43]">
+                        {suggestion.title}
+                      </span>
+                      <span className="mt-1 block text-[11px] leading-[17px] text-[#8a8095]">
+                        Start with a simple prompt
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <div className="mx-auto flex w-full max-w-[820px] flex-col gap-7">
               {messages.map((message) => (
                 <MessageBubble key={message.id} message={message} />
               ))}
+              {isSending && (
+                <article className="flex items-center gap-3">
+                  <TokiOrb size="sm" active />
+                  <div>
+                    <p className="text-[11px] font-bold text-[#7955ad]">
+                      Further is coordinating both model groups
+                    </p>
+                    <p className="mt-1 text-[12px] text-[#8a8095]">
+                      Claude Fable 5.2 + ChatGPT Luma
+                    </p>
+                  </div>
+                </article>
+              )}
             </div>
           )}
         </div>
@@ -217,6 +250,15 @@ export default function ChatView({
         )}
 
         <div className="shrink-0 px-4 pb-4 pt-2 sm:px-8 sm:pb-6">
+          {errorMessage && (
+            <div
+              role="alert"
+              className="mx-auto mb-2 flex w-full max-w-[820px] items-start gap-2 rounded-[14px] border border-[#f1c7d0] bg-[#fff4f5] px-3.5 py-2.5 text-[12px] leading-5 text-[#8f344b]"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
           <form
             onSubmit={submitMessage}
             className="mx-auto w-full max-w-[820px] rounded-[22px] border border-[#e2dbee] bg-white p-2.5 shadow-[0_12px_36px_-25px_rgba(54,34,81,0.45)] transition focus-within:border-[#c8b3e4] focus-within:shadow-[0_14px_38px_-24px_rgba(92,50,166,0.35)]"
@@ -231,33 +273,75 @@ export default function ChatView({
               }}
               onKeyDown={handleKeyDown}
               rows={1}
+              disabled={isSending}
               placeholder={`Message about ${project.name}...`}
               aria-label="Write a message"
               className="max-h-40 min-h-[48px] w-full resize-none bg-transparent px-3 py-3 text-[14px] leading-6 text-[#30283a] outline-none placeholder:text-[#a49bac]"
             />
             <div className="flex items-center justify-between border-t border-[#f0edf3] px-1 pt-2">
-              <div className="flex items-center gap-2 pl-1">
-                <span className="flex items-center gap-1.5 rounded-full bg-[#f5f1fa] px-2.5 py-1.5 text-[10px] font-bold text-[#68419f]">
-                  <Sparkles className="size-3" />
-                  Toki Moki
-                  <ChevronDown className="size-3 opacity-60" />
-                </span>
+              <div className="relative flex items-center gap-2 pl-1">
+                <button
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={modelPickerOpen}
+                  onClick={() => setModelPickerOpen((open) => !open)}
+                  className="flex max-w-[190px] items-center gap-1.5 rounded-full bg-[#f5f1fa] px-2.5 py-1.5 text-[10px] font-bold text-[#68419f] transition hover:bg-[#eee7fb]"
+                >
+                  <Sparkles className="size-3 shrink-0" />
+                  <span className="truncate">Toki Moki Hypervesion</span>
+                  <ChevronDown className={`size-3 shrink-0 opacity-60 transition-transform ${modelPickerOpen ? "rotate-180" : ""}`} />
+                </button>
+                {modelPickerOpen && (
+                  <div
+                    aria-label="Model settings"
+                    className="absolute bottom-full left-0 z-30 mb-2 w-[250px] rounded-[17px] border border-[#e2dbee] bg-white p-2 shadow-[0_18px_42px_-14px_rgba(32,24,45,0.3)]"
+                  >
+                    <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-extrabold uppercase tracking-[1.2px] text-[#8a8095]">
+                      Model settings
+                    </p>
+                    <div className="flex flex-nowrap items-center gap-x-1.5 whitespace-nowrap px-2.5 py-2 text-[11px] font-semibold text-[#40384b]">
+                      {MODEL_GROUPS.map((model, index) => (
+                        <div key={model} className="flex items-center gap-1.5">
+                          {index > 0 && (
+                            <span aria-hidden="true" className="text-[#a49bac]">+</span>
+                          )}
+                          <span className="rounded-full bg-[#f5f1fa] px-2.5 py-1.5">
+                            {model}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="px-2.5 py-1 text-[10px] leading-[16px] text-[#776d83]">
+                      Hypervesion is not a model. Answers come from the models above;
+                      Further connects them so they can work together.
+                    </p>
+                    <div className="my-1.5 h-px bg-[#eeeaf2]" />
+                    <div className="flex items-center gap-2 px-2.5 py-2 text-[10px] font-semibold text-[#776d83]">
+                      <ShieldCheck className="size-3.5 text-[#7955ad]" />
+                      Managed by Toki Moki Further
+                    </div>
+                  </div>
+                )}
                 <span className="hidden text-[10px] text-[#aaa1b1] sm:inline">
                   Shift + Enter for a new line
                 </span>
               </div>
               <button
                 type="submit"
-                disabled={!draft.trim()}
+                disabled={!draft.trim() || isSending}
                 aria-label="Send message"
                 className="flex size-9 items-center justify-center rounded-full bg-[#5c32a6] text-white transition hover:bg-[#4e288f] disabled:cursor-not-allowed disabled:bg-[#d8cceb] disabled:text-white/80"
               >
-                <ArrowUp className="size-[18px]" />
+                {isSending ? (
+                  <LoaderCircle className="size-[18px] animate-spin" />
+                ) : (
+                  <ArrowUp className="size-[18px]" />
+                )}
               </button>
             </div>
           </form>
           <p className="mx-auto mt-2.5 max-w-[820px] text-center text-[10px] text-[#a198aa]">
-            Preview mode · Your ideas stay organized by project
+            Further coordinates both model groups · Chats stay organized by project
           </p>
         </div>
       </div>

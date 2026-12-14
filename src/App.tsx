@@ -9,12 +9,6 @@ const INITIAL_PROJECTS: Project[] = [
   { id: "project-research", name: "Model research", color: "pink" },
 ];
 
-function createReply(prompt: string, projectName: string) {
-  const topic = prompt.replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "");
-
-  return `Let's work through ${topic} for ${projectName}.\n\nA good place to start is to define the outcome you want, then break it into a few small steps. I can help shape the plan, explore options, or turn the direction you choose into a first draft.\n\nWhat would you like to tackle first?`;
-}
-
 export default function App() {
   const [projects, setProjects] = useState(INITIAL_PROJECTS);
   const [activeProjectId, setActiveProjectId] = useState(INITIAL_PROJECTS[0].id);
@@ -23,16 +17,23 @@ export default function App() {
   >({});
   const [chatSession, setChatSession] = useState(0);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [enterToSend, setEnterToSend] = useState(true);
+  const [showSuggestions, setShowSuggestions] = useState(true);
+  const [pendingByProject, setPendingByProject] = useState<Record<string, boolean>>({});
+  const [errorsByProject, setErrorsByProject] = useState<Record<string, string>>({});
 
   const activeProject =
     projects.find((project) => project.id === activeProjectId) ?? projects[0];
   const messages = messagesByProject[activeProject.id] ?? [];
+  const isSending = pendingByProject[activeProject.id] ?? false;
+  const errorMessage = errorsByProject[activeProject.id] ?? null;
 
   function startNewChat() {
     setMessagesByProject((current) => ({
       ...current,
       [activeProject.id]: [],
     }));
+    setErrorsByProject((current) => ({ ...current, [activeProject.id]: "" }));
     setChatSession((current) => current + 1);
     setMobileSidebarOpen(false);
   }
@@ -56,26 +57,72 @@ export default function App() {
     setMobileSidebarOpen(false);
   }
 
-  function sendMessage(text: string) {
+  async function sendMessage(text: string) {
+    const projectId = activeProject.id;
+    if (pendingByProject[projectId]) return;
+
     const userMessage: ChatMessage = {
       id: `message-${Date.now()}`,
       role: "user",
       content: text,
     };
-    const assistantMessage: ChatMessage = {
-      id: `reply-${Date.now()}`,
-      role: "assistant",
-      content: createReply(text, activeProject.name),
-    };
-
+    const history = messagesByProject[projectId] ?? [];
     setMessagesByProject((current) => ({
       ...current,
-      [activeProject.id]: [
-        ...(current[activeProject.id] ?? []),
-        userMessage,
-        assistantMessage,
-      ],
+      [projectId]: [...(current[projectId] ?? []), userMessage],
     }));
+    setPendingByProject((current) => ({ ...current, [projectId]: true }));
+    setErrorsByProject((current) => ({ ...current, [projectId]: "" }));
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ projectId, prompt: text, history }),
+      });
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error(
+          response.ok
+            ? "The chat server returned an invalid response."
+            : "The chat server is unavailable. Restart it with npm run dev.",
+        );
+      }
+      const result = (await response.json()) as {
+        answer?: unknown;
+        error?: unknown;
+      };
+
+      if (!response.ok) {
+        throw new Error(
+          typeof result.error === "string"
+            ? result.error
+            : `The chat request failed (${response.status}).`,
+        );
+      }
+      if (typeof result.answer !== "string" || !result.answer.trim()) {
+        throw new Error("The chat server returned an empty answer.");
+      }
+
+      const assistantMessage: ChatMessage = {
+        id: `reply-${Date.now()}`,
+        role: "assistant",
+        content: result.answer,
+      };
+      setMessagesByProject((current) => ({
+        ...current,
+        [projectId]: [...(current[projectId] ?? []), assistantMessage],
+      }));
+    } catch (error) {
+      const message =
+        error instanceof TypeError
+          ? "Could not reach the chat server. Start it with npm run dev."
+          : error instanceof Error
+            ? error.message
+            : "The chat request could not be completed.";
+      setErrorsByProject((current) => ({ ...current, [projectId]: message }));
+    } finally {
+      setPendingByProject((current) => ({ ...current, [projectId]: false }));
+    }
   }
 
   return (
@@ -88,6 +135,10 @@ export default function App() {
         onCreateProject={createProject}
         onNewChat={startNewChat}
         onCloseMobile={() => setMobileSidebarOpen(false)}
+        enterToSend={enterToSend}
+        onEnterToSendChange={setEnterToSend}
+        showSuggestions={showSuggestions}
+        onShowSuggestionsChange={setShowSuggestions}
       />
       <ChatView
         key={`${activeProject.id}-${chatSession}`}
@@ -96,6 +147,10 @@ export default function App() {
         onSend={sendMessage}
         onOpenSidebar={() => setMobileSidebarOpen(true)}
         onNewChat={startNewChat}
+        enterToSend={enterToSend}
+        showSuggestions={showSuggestions}
+        isSending={isSending}
+        errorMessage={errorMessage}
       />
     </div>
   );
