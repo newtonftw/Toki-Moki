@@ -1,71 +1,102 @@
 import { useState } from "react";
-import { MotionConfig } from "motion/react";
-import InteractiveBackground from "./components/InteractiveBackground";
 import Sidebar from "./components/Sidebar";
-import TopBar from "./components/TopBar";
-import FallbackConsentModal from "./components/FallbackConsentModal";
-import { WorkspaceProvider, useWorkspace } from "./context/WorkspaceContext";
-import DashboardView from "./views/DashboardView";
-import ChatView from "./views/ChatView";
-import CouncilView from "./views/CouncilView";
-import TeamsView from "./views/TeamsView";
-import TasksView from "./views/TasksView";
-import ProjectsView from "./views/ProjectsView";
-import ConnectionsView from "./views/ConnectionsView";
-import UsageLimitsView from "./views/UsageLimitsView";
-import TeamMembersView from "./views/TeamMembersView";
-import SettingsView from "./views/SettingsView";
+import ChatView from "./components/ChatView";
+import type { ChatMessage, Project, ProjectColor } from "./types";
 
-function WorkspaceShell() {
-  const { activeNav, activeWorkspace } = useWorkspace();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const isTeamCanvas = activeWorkspace.type === "team" && activeNav === "dashboard";
+const INITIAL_PROJECTS: Project[] = [
+  { id: "project-launch", name: "Toki Moki launch", color: "violet" },
+  { id: "project-redesign", name: "Website redesign", color: "blue" },
+  { id: "project-research", name: "Model research", color: "pink" },
+];
 
-  return (
-    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#f9f8fc]">
-      <InteractiveBackground />
+function createReply(prompt: string, projectName: string) {
+  const topic = prompt.replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "");
 
-      <div className="relative z-10 flex min-h-screen w-full">
-        <Sidebar
-          mobileOpen={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
-        />
-
-        <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
-
-          <main
-            className={
-              isTeamCanvas
-                ? "flex w-full flex-1 flex-col overflow-hidden p-0"
-                : "mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-8"
-            }
-          >
-            {activeNav === "dashboard" && <DashboardView />}
-            {activeNav === "chat" && <ChatView />}
-            {activeNav === "council" && <CouncilView />}
-            {activeNav === "teams" && <TeamsView />}
-            {activeNav === "tasks" && <TasksView />}
-            {activeNav === "projects" && <ProjectsView />}
-            {activeNav === "connections" && <ConnectionsView />}
-            {activeNav === "usage" && <UsageLimitsView />}
-            {activeNav === "members" && <TeamMembersView />}
-            {activeNav === "settings" && <SettingsView />}
-          </main>
-        </div>
-      </div>
-
-      <FallbackConsentModal />
-    </div>
-  );
+  return `Let's work through ${topic} for ${projectName}.\n\nA good place to start is to define the outcome you want, then break it into a few small steps. I can help shape the plan, explore options, or turn the direction you choose into a first draft.\n\nWhat would you like to tackle first?`;
 }
 
 export default function App() {
+  const [projects, setProjects] = useState(INITIAL_PROJECTS);
+  const [activeProjectId, setActiveProjectId] = useState(INITIAL_PROJECTS[0].id);
+  const [messagesByProject, setMessagesByProject] = useState<
+    Record<string, ChatMessage[]>
+  >({});
+  const [chatSession, setChatSession] = useState(0);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  const activeProject =
+    projects.find((project) => project.id === activeProjectId) ?? projects[0];
+  const messages = messagesByProject[activeProject.id] ?? [];
+
+  function startNewChat() {
+    setMessagesByProject((current) => ({
+      ...current,
+      [activeProject.id]: [],
+    }));
+    setChatSession((current) => current + 1);
+    setMobileSidebarOpen(false);
+  }
+
+  function createProject(name: string) {
+    const colors: ProjectColor[] = ["violet", "blue", "pink"];
+    const project: Project = {
+      id: `project-${Date.now()}`,
+      name,
+      color: colors[projects.length % colors.length],
+    };
+    setProjects((current) => [project, ...current]);
+    setActiveProjectId(project.id);
+    setChatSession((current) => current + 1);
+    setMobileSidebarOpen(false);
+  }
+
+  function selectProject(projectId: string) {
+    setActiveProjectId(projectId);
+    setChatSession((current) => current + 1);
+    setMobileSidebarOpen(false);
+  }
+
+  function sendMessage(text: string) {
+    const userMessage: ChatMessage = {
+      id: `message-${Date.now()}`,
+      role: "user",
+      content: text,
+    };
+    const assistantMessage: ChatMessage = {
+      id: `reply-${Date.now()}`,
+      role: "assistant",
+      content: createReply(text, activeProject.name),
+    };
+
+    setMessagesByProject((current) => ({
+      ...current,
+      [activeProject.id]: [
+        ...(current[activeProject.id] ?? []),
+        userMessage,
+        assistantMessage,
+      ],
+    }));
+  }
+
   return (
-    <MotionConfig reducedMotion="user">
-      <WorkspaceProvider>
-        <WorkspaceShell />
-      </WorkspaceProvider>
-    </MotionConfig>
+    <div className="flex h-dvh min-h-[560px] overflow-hidden bg-[#f9f8fc] text-[#20182d]">
+      <Sidebar
+        projects={projects}
+        activeProjectId={activeProject.id}
+        mobileOpen={mobileSidebarOpen}
+        onSelectProject={selectProject}
+        onCreateProject={createProject}
+        onNewChat={startNewChat}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+      />
+      <ChatView
+        key={`${activeProject.id}-${chatSession}`}
+        project={activeProject}
+        messages={messages}
+        onSend={sendMessage}
+        onOpenSidebar={() => setMobileSidebarOpen(true)}
+        onNewChat={startNewChat}
+      />
+    </div>
   );
 }
