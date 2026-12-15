@@ -204,7 +204,7 @@ test("uses OpenRouter for Muse Ember 1.1 mode", async () => {
   assert.deepEqual(result.contributors, ["Muse Ember 1.1"]);
   assert.equal(requestUrl, "https://openrouter.ai/api/v1/chat/completions");
   assert.equal(requestHeaders?.get("authorization"), "Bearer test-openrouter-key");
-  assert.equal(requestBody?.model, "meta/muse-ember-1.1");
+  assert.equal(requestBody?.model, "meta/muse-ember-1.1:free");
   assert.equal(requestBody?.stream, false);
   assert.equal(requestBody?.messages[0].role, "system");
 });

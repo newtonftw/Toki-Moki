@@ -522,7 +522,8 @@ export async function generateChatReply(
       );
     }
 
-    const model = env.OPENROUTER_MUSE_MODEL?.trim() || "meta/muse-ember-1.1";
+    const model =
+      env.OPENROUTER_MUSE_MODEL?.trim() || "meta/muse-ember-1.1:free";
     const answer = await callOpenRouter(
       apiKey,
       model,
