@@ -17,3 +17,7 @@ The backend has no user authentication or database yet. Chat history remains in 
 ## Production
 
 Run `npm run build`, then `npm start` with Node.js 24+. The API listens on `PORT` (default 3001) and serves the built frontend from `dist`.
+
+## Deploy to Vercel
+
+Import the GitHub repository into Vercel and deploy with the included `vercel.json` settings. Add `PUTER_AUTH_TOKEN` in the Vercel project environment variables for Production and Preview deployments as needed. The chat and health endpoints run as Vercel functions at `/api/chat` and `/api/health`; the browser app is served from `dist`. Redeploy after changing environment variables. Keep the token out of frontend code and source control.
