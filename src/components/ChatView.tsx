@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import type { ChatMessage, Project } from "../types";
+import type { ChatMessage, ModelMode, Project } from "../types";
 import TokiOrb from "./TokiOrb";
 
 const SUGGESTIONS = [
@@ -18,11 +18,6 @@ const SUGGESTIONS = [
   { title: "Make a project plan", prompt: "Help me turn this project into a clear, practical plan." },
   { title: "Write a first draft", prompt: "Help me write a strong first draft for this project." },
 ];
-
-const MODEL_GROUPS = [
-  "Claude Fable 5.2",
-  "Gemini",
-] as const;
 
 interface ChatViewProps {
   project: Project;
@@ -32,6 +27,8 @@ interface ChatViewProps {
   onNewChat: () => void;
   enterToSend: boolean;
   showSuggestions: boolean;
+  modelMode: ModelMode;
+  onModelModeChange: (mode: ModelMode) => void;
   isSending: boolean;
   errorMessage: string | null;
 }
@@ -49,7 +46,11 @@ function MessageBubble({ message }: { message: ChatMessage }) {
       )}
       <div className={`max-w-[min(78%,680px)] ${isUser ? "text-right" : ""}`}>
         <p className={`mb-1.5 text-[11px] font-bold ${isUser ? "text-[#877d91]" : "text-[#7955ad]"}`}>
-          {isUser ? "You" : "Further · Combined response"}
+          {isUser
+            ? "You"
+            : message.assistantMode === "gemini"
+              ? "Gemini"
+              : "Further · Combined response"}
         </p>
         <div
           className={`rounded-[20px] px-4 py-3.5 text-left text-[14px] leading-[1.75] ${
@@ -73,12 +74,16 @@ export default function ChatView({
   onNewChat,
   enterToSend,
   showSuggestions,
+  modelMode,
+  onModelModeChange,
   isSending,
   errorMessage,
 }: ChatViewProps) {
   const [draft, setDraft] = useState("");
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const modelGroups =
+    modelMode === "gemini" ? ["Gemini"] : ["Claude Fable 5.2", "Gemini"];
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -221,10 +226,14 @@ export default function ChatView({
                   <TokiOrb size="sm" active />
                   <div>
                     <p className="text-[11px] font-bold text-[#7955ad]">
-                      Further is coordinating both model groups
+                      {modelMode === "gemini"
+                        ? "Gemini is responding"
+                        : "Further is coordinating both model groups"}
                     </p>
                     <p className="mt-1 text-[12px] text-[#8a8095]">
-                      Claude Fable 5.2 + Gemini
+                      {modelMode === "gemini"
+                        ? "Gemini · Google API"
+                        : "Claude Fable 5.2 + Gemini"}
                     </p>
                   </div>
                 </article>
@@ -299,8 +308,25 @@ export default function ChatView({
                     <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-extrabold uppercase tracking-[1.2px] text-[#8a8095]">
                       Model settings
                     </p>
+                    <label className="block px-2.5 py-2 text-[10px] font-semibold text-[#776d83]">
+                      Response mode
+                      <select
+                        aria-label="Response mode"
+                        value={modelMode}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          if (value === "further" || value === "gemini") {
+                            onModelModeChange(value);
+                          }
+                        }}
+                        className="mt-1.5 w-full rounded-lg border border-[#e8e2ee] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#40384b] outline-none focus:border-[#7955ad]"
+                      >
+                        <option value="further">Further · Claude + Gemini</option>
+                        <option value="gemini">Gemini only · Google API</option>
+                      </select>
+                    </label>
                     <div className="flex flex-nowrap items-center gap-x-1.5 whitespace-nowrap px-2.5 py-2 text-[11px] font-semibold text-[#40384b]">
-                      {MODEL_GROUPS.map((model, index) => (
+                      {modelGroups.map((model, index) => (
                         <div key={model} className="flex items-center gap-1.5">
                           {index > 0 && (
                             <span aria-hidden="true" className="text-[#a49bac]">+</span>
@@ -312,14 +338,19 @@ export default function ChatView({
                       ))}
                     </div>
                     <p className="px-2.5 py-1 text-[10px] leading-[16px] text-[#776d83]">
-                      Hypervesion is not a model. Answers come from the models above;
-                      Further connects them so they can work together.
+                      {modelMode === "gemini"
+                        ? "Uses Gemini through Google's official API with a server-side Google API key."
+                        : "Hypervesion is not a model. Further connects Claude and Gemini so they can work together."}
                     </p>
-                    <div className="my-1.5 h-px bg-[#eeeaf2]" />
-                    <div className="flex items-center gap-2 px-2.5 py-2 text-[10px] font-semibold text-[#776d83]">
-                      <ShieldCheck className="size-3.5 text-[#7955ad]" />
-                      Managed by Toki Moki Further
-                    </div>
+                    {modelMode === "further" && (
+                      <>
+                        <div className="my-1.5 h-px bg-[#eeeaf2]" />
+                        <div className="flex items-center gap-2 px-2.5 py-2 text-[10px] font-semibold text-[#776d83]">
+                          <ShieldCheck className="size-3.5 text-[#7955ad]" />
+                          Managed by Toki Moki Further
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
                 <span className="hidden text-[10px] text-[#aaa1b1] sm:inline">
@@ -341,7 +372,9 @@ export default function ChatView({
             </div>
           </form>
           <p className="mx-auto mt-2.5 max-w-[820px] text-center text-[10px] text-[#a198aa]">
-            Further coordinates both model groups · Chats stay organized by project
+            {modelMode === "gemini"
+              ? "Gemini via Google API · Chats stay organized by project"
+              : "Further coordinates both model groups · Chats stay organized by project"}
           </p>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Sidebar from "./components/Sidebar";
 import ChatView from "./components/ChatView";
-import type { ChatMessage, Project, ProjectColor } from "./types";
+import type { ChatMessage, ModelMode, Project, ProjectColor } from "./types";
 
 const INITIAL_PROJECTS: Project[] = [
   { id: "project-launch", name: "Toki Moki launch", color: "violet" },
@@ -19,6 +19,7 @@ export default function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [enterToSend, setEnterToSend] = useState(true);
   const [showSuggestions, setShowSuggestions] = useState(true);
+  const [modelMode, setModelMode] = useState<ModelMode>("further");
   const [pendingByProject, setPendingByProject] = useState<Record<string, boolean>>({});
   const [errorsByProject, setErrorsByProject] = useState<Record<string, string>>({});
 
@@ -59,6 +60,7 @@ export default function App() {
 
   async function sendMessage(text: string) {
     const projectId = activeProject.id;
+    const selectedModelMode = modelMode;
     if (pendingByProject[projectId]) return;
 
     const userMessage: ChatMessage = {
@@ -78,7 +80,12 @@ export default function App() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ projectId, prompt: text, history }),
+        body: JSON.stringify({
+          projectId,
+          prompt: text,
+          history,
+          mode: selectedModelMode,
+        }),
       });
       if (!response.headers.get("content-type")?.includes("application/json")) {
         throw new Error(
@@ -105,6 +112,7 @@ export default function App() {
         id: `reply-${Date.now()}`,
         role: "assistant",
         content: result.answer,
+        assistantMode: selectedModelMode,
       };
       setMessagesByProject((current) => ({
         ...current,
@@ -137,6 +145,8 @@ export default function App() {
         onEnterToSendChange={setEnterToSend}
         showSuggestions={showSuggestions}
         onShowSuggestionsChange={setShowSuggestions}
+        modelMode={modelMode}
+        onModelModeChange={setModelMode}
       />
       <ChatView
         key={`${activeProject.id}-${chatSession}`}
@@ -147,6 +157,8 @@ export default function App() {
         onNewChat={startNewChat}
         enterToSend={enterToSend}
         showSuggestions={showSuggestions}
+        modelMode={modelMode}
+        onModelModeChange={setModelMode}
         isSending={isSending}
         errorMessage={errorMessage}
       />

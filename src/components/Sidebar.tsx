@@ -10,7 +10,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import type { Project } from "../types";
+import type { ModelMode, Project } from "../types";
 import TokiOrb from "./TokiOrb";
 
 const PROJECT_COLOR_CLASSES = {
@@ -25,12 +25,14 @@ interface SidebarProps {
   mobileOpen: boolean;
   enterToSend: boolean;
   showSuggestions: boolean;
+  modelMode: ModelMode;
   onSelectProject: (projectId: string) => void;
   onCreateProject: (name: string) => void;
   onNewChat: () => void;
   onCloseMobile: () => void;
   onEnterToSendChange: (enabled: boolean) => void;
   onShowSuggestionsChange: (enabled: boolean) => void;
+  onModelModeChange: (mode: ModelMode) => void;
 }
 
 function SettingsToggle({
@@ -75,12 +77,14 @@ function SidebarContent({
   activeProjectId,
   enterToSend,
   showSuggestions,
+  modelMode,
   onSelectProject,
   onCreateProject,
   onNewChat,
   onCloseMobile,
   onEnterToSendChange,
   onShowSuggestionsChange,
+  onModelModeChange,
 }: Omit<SidebarProps, "mobileOpen">) {
   const [showProjectForm, setShowProjectForm] = useState(false);
   const [projectName, setProjectName] = useState("");
@@ -309,17 +313,47 @@ function SidebarContent({
                 <h3 className="text-[11px] font-extrabold uppercase tracking-[1.1px] text-[#7955ad]">
                   Model settings
                 </h3>
-                <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
-                  Claude Fable 5.2 + Gemini
-                </p>
-                <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
-                  Hypervesion is not a model. Answers come from the models above;
-                  Further connects them so they can work together.
-                </p>
-                <p className="mt-3 flex items-center gap-2 text-[11px] font-semibold text-[#68419f]">
-                  <Sparkles className="size-3.5" />
-                  Managed by Toki Moki Further
-                </p>
+                <label className="mt-3 block text-[11px] font-semibold text-[#776d83]">
+                  Response mode
+                  <select
+                    value={modelMode}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      if (value === "further" || value === "gemini") {
+                        onModelModeChange(value);
+                      }
+                    }}
+                    className="mt-1.5 w-full rounded-xl border border-[#e8e2ee] bg-[#fdfcff] px-3 py-2 text-[12px] font-semibold text-[#40384b] outline-none focus:border-[#7955ad]"
+                  >
+                    <option value="further">Further · Claude + Gemini</option>
+                    <option value="gemini">Gemini only · Google API</option>
+                  </select>
+                </label>
+                {modelMode === "gemini" ? (
+                  <>
+                    <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
+                      Gemini · Google API
+                    </p>
+                    <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
+                      Uses Gemini directly through Google&apos;s official API. Set
+                      GOOGLE_API_KEY in Vercel&apos;s server environment variables.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
+                      Claude Fable 5.2 + Gemini
+                    </p>
+                    <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
+                      Hypervesion is not a model. Further connects Claude and Gemini
+                      so they can work together.
+                    </p>
+                    <p className="mt-3 flex items-center gap-2 text-[11px] font-semibold text-[#68419f]">
+                      <Sparkles className="size-3.5" />
+                      Managed by Toki Moki Further
+                    </p>
+                  </>
+                )}
               </section>
 
               <section className="mt-3 rounded-[16px] border border-[#e8e2ee] bg-white p-4">
@@ -344,12 +378,14 @@ export default function Sidebar(props: SidebarProps) {
     activeProjectId: props.activeProjectId,
     enterToSend: props.enterToSend,
     showSuggestions: props.showSuggestions,
+    modelMode: props.modelMode,
     onSelectProject: props.onSelectProject,
     onCreateProject: props.onCreateProject,
     onNewChat: props.onNewChat,
     onCloseMobile: props.onCloseMobile,
     onEnterToSendChange: props.onEnterToSendChange,
     onShowSuggestionsChange: props.onShowSuggestionsChange,
+    onModelModeChange: props.onModelModeChange,
   };
 
   return (

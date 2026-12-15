@@ -97,6 +97,51 @@ test("sends Puter requests through its OpenAI-compatible API", async () => {
   assert.equal(requests[2].model, "google/gemini-3.8-flash");
 });
 
+test("uses Google's Gemini API for Gemini-only mode", async () => {
+  let requestUrl = "";
+  let requestHeaders: Headers | undefined;
+  let requestBody: {
+    contents: Array<{ role: string; parts: Array<{ text: string }> }>;
+    systemInstruction: { parts: Array<{ text: string }> };
+  } | undefined;
+  const fetchImpl: typeof fetch = async (input, init) => {
+    requestUrl = String(input);
+    requestHeaders = new Headers(init?.headers);
+    requestBody = JSON.parse(String(init?.body)) as typeof requestBody;
+    return new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: "Google Gemini answer" }] } }],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  };
+
+  const result = await generateChatReply(
+    {
+      projectId: "project-one",
+      prompt: "Follow up",
+      mode: "gemini",
+      history: [
+        { role: "user", content: "Earlier question" },
+        { role: "assistant", content: "Earlier answer" },
+      ],
+    },
+    { env: { GOOGLE_API_KEY: "test-google-key" }, fetchImpl },
+  );
+
+  assert.equal(result.answer, "Google Gemini answer");
+  assert.equal(result.orchestrator, "Gemini");
+  assert.deepEqual(result.contributors, ["Gemini"]);
+  assert.equal(
+    requestUrl,
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+  );
+  assert.equal(requestHeaders?.get("x-goog-api-key"), "test-google-key");
+  assert.equal(requestBody?.contents[1].role, "model");
+  assert.equal(requestBody?.contents[2].parts[0].text, "Follow up");
+  assert.ok(requestBody?.systemInstruction.parts[0].text.includes("You are Gemini"));
+});
+
 test("returns a setup error when the Puter token is missing", async () => {
   await assert.rejects(
     generateChatReply(
@@ -107,5 +152,18 @@ test("returns a setup error when the Puter token is missing", async () => {
       error instanceof ChatServiceError &&
       error.statusCode === 503 &&
       error.message.includes("PUTER_AUTH_TOKEN"),
+  );
+});
+
+test("requires a Google API key for Gemini-only mode", async () => {
+  await assert.rejects(
+    generateChatReply(
+      { projectId: "project-one", prompt: "Hello", mode: "gemini" },
+      { env: {} },
+    ),
+    (error: unknown) =>
+      error instanceof ChatServiceError &&
+      error.statusCode === 503 &&
+      error.message.includes("GOOGLE_API_KEY"),
   );
 });

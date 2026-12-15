@@ -9,13 +9,14 @@ export interface ChatRequest {
   projectId: string;
   prompt: string;
   history?: ChatTurn[];
+  mode?: "further" | "gemini";
 }
 
 export interface ChatResponse {
   answer: string;
   projectId: string;
-  orchestrator: "Further";
-  contributors: ["Claude Fable 5.2", "Gemini"];
+  orchestrator: "Further" | "Gemini";
+  contributors: string[];
 }
 
 type Environment = Record<string, string | undefined>;
@@ -110,6 +111,98 @@ function getPuterError(payload: unknown): string | undefined {
     if (typeof message === "string") return message.slice(0, 180);
   }
   return undefined;
+}
+
+async function callGoogleGemini(
+  apiKey: string,
+  model: string,
+  system: string,
+  messages: ProviderMessage[],
+  fetchImpl: typeof fetch,
+): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  let response: Response;
+  try {
+    response = await fetchImpl(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map((message) => ({
+          role: message.role === "assistant" ? "model" : "user",
+          parts: [{ text: message.content }],
+        })),
+        generationConfig: { maxOutputTokens: 1200 },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "Network error";
+    console.error(
+      `Google Gemini request failed for model ${model}: ${detail
+        .split(apiKey)
+        .join("[redacted]")
+        .slice(0, 500)}`,
+    );
+    throw new ChatServiceError(
+      `Google Gemini request failed. Check GOOGLE_API_KEY and the configured model (${model}).`,
+      502,
+    );
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new ChatServiceError("Google Gemini returned an invalid response.", 502);
+  }
+
+  if (!response.ok) {
+    const detail = getPuterError(payload);
+    const safeDetail = (detail || `HTTP ${response.status}`)
+      .split(apiKey)
+      .join("[redacted]")
+      .slice(0, 500);
+    console.error(`Google Gemini request failed for model ${model}: ${safeDetail}`);
+    throw new ChatServiceError(
+      `Google Gemini request failed (${response.status}). Check the Google API key and model access.`,
+      502,
+    );
+  }
+
+  const candidates =
+    typeof payload === "object" && payload !== null && "candidates" in payload
+      ? payload.candidates
+      : undefined;
+  const firstCandidate = Array.isArray(candidates) ? candidates[0] : undefined;
+  const content =
+    typeof firstCandidate === "object" && firstCandidate !== null && "content" in firstCandidate
+      ? firstCandidate.content
+      : undefined;
+  const parts =
+    typeof content === "object" && content !== null && "parts" in content
+      ? content.parts
+      : undefined;
+  const answer = Array.isArray(parts)
+    ? parts
+        .filter(
+          (part): part is { text: string } =>
+            typeof part === "object" &&
+            part !== null &&
+            "text" in part &&
+            typeof part.text === "string",
+        )
+        .map((part) => part.text)
+        .join("")
+        .trim()
+    : "";
+  if (!answer) {
+    throw new ChatServiceError("Google Gemini returned no text response.", 502);
+  }
+  return answer;
 }
 
 async function callPuter(
@@ -211,10 +304,42 @@ export async function generateChatReply(
     );
   }
 
-  const configuration = readConfiguration(dependencies.env ?? process.env);
+  const mode = input.mode ?? "further";
+  if (mode !== "further" && mode !== "gemini") {
+    throw new ChatServiceError("The selected model mode is not supported.", 400);
+  }
+
+  const env = dependencies.env ?? process.env;
   const fetchImpl = dependencies.fetchImpl ?? fetch;
   const history = normalizeHistory(input.history);
   const messages = [...history, { role: "user" as const, content: prompt }];
+
+  if (mode === "gemini") {
+    const apiKey = env.GOOGLE_API_KEY?.trim();
+    if (!apiKey) {
+      throw new ChatServiceError(
+        "Configure GOOGLE_API_KEY in the server environment to use Gemini.",
+        503,
+      );
+    }
+
+    const model = env.GOOGLE_GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+    const answer = await callGoogleGemini(
+      apiKey,
+      model,
+      "You are Gemini. Answer the user's request clearly and directly.",
+      messages,
+      fetchImpl,
+    );
+    return {
+      answer,
+      projectId,
+      orchestrator: "Gemini",
+      contributors: ["Gemini"],
+    };
+  }
+
+  const configuration = readConfiguration(env);
 
   const [claudeAnswer, geminiAnswer] = await Promise.all([
     callPuter(
