@@ -1,5 +1,3 @@
-import { init as initPuter } from "@heyputer/puter.js/src/init.cjs";
-
 export type ChatRole = "user" | "assistant";
 
 export interface ChatTurn {
@@ -38,6 +36,7 @@ interface PuterChatInput {
 
 interface ServiceDependencies {
   env?: Environment;
+  fetchImpl?: typeof fetch;
   puterChat?: (input: PuterChatInput) => Promise<string>;
 }
 
@@ -100,12 +99,26 @@ function normalizeHistory(history: ChatTurn[] | undefined): ProviderMessage[] {
     .filter((turn) => turn.content.length > 0);
 }
 
+function getPuterError(payload: unknown): string | undefined {
+  if (typeof payload !== "object" || payload === null || !("error" in payload)) {
+    return undefined;
+  }
+  const error = payload.error;
+  if (typeof error === "string") return error.slice(0, 180);
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const message = error.message;
+    if (typeof message === "string") return message.slice(0, 180);
+  }
+  return undefined;
+}
+
 async function callPuter(
   configuration: ModelConfiguration,
   system: string,
   messages: ProviderMessage[],
   model: string,
   puterChat?: (input: PuterChatInput) => Promise<string>,
+  fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
   try {
     const request: PuterChatInput = {
@@ -120,17 +133,51 @@ async function callPuter(
       return answer;
     }
 
-    const puter = initPuter(configuration.puterAuthToken);
-    const response = await puter.ai.chat(
-      [
-        { role: "system", content: system },
-        ...messages,
-      ],
-      { model, normalize: true },
+    const response = await fetchImpl(
+      "https://api.puter.com/puterai/openai/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${configuration.puterAuthToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 1200,
+          messages: [{ role: "system", content: system }, ...messages],
+        }),
+        signal: AbortSignal.timeout(60_000),
+      },
     );
-    const content = response.message?.content;
-    const answer =
-      typeof content === "string" ? content.trim() : String(content ?? "").trim();
+
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new Error("Puter returned an invalid response.");
+    }
+
+    if (!response.ok) {
+      const detail = getPuterError(payload);
+      throw new Error(
+        `Puter returned HTTP ${response.status}${detail ? `: ${detail}` : "."}`,
+      );
+    }
+
+    const choices =
+      typeof payload === "object" && payload !== null && "choices" in payload
+        ? payload.choices
+        : undefined;
+    const firstChoice = Array.isArray(choices) ? choices[0] : undefined;
+    const message =
+      typeof firstChoice === "object" && firstChoice !== null && "message" in firstChoice
+        ? firstChoice.message
+        : undefined;
+    const content =
+      typeof message === "object" && message !== null && "content" in message
+        ? message.content
+        : undefined;
+    const answer = typeof content === "string" ? content.trim() : "";
     if (!answer) throw new ChatServiceError("Puter returned an empty answer.", 502);
     return answer;
   } catch (error) {
@@ -165,6 +212,7 @@ export async function generateChatReply(
   }
 
   const configuration = readConfiguration(dependencies.env ?? process.env);
+  const fetchImpl = dependencies.fetchImpl ?? fetch;
   const history = normalizeHistory(input.history);
   const messages = [...history, { role: "user" as const, content: prompt }];
 
@@ -175,6 +223,7 @@ export async function generateChatReply(
       messages,
       configuration.puterClaudeModel,
       dependencies.puterChat,
+      fetchImpl,
     ),
     callPuter(
       configuration,
@@ -182,6 +231,7 @@ export async function generateChatReply(
       messages,
       configuration.puterGeminiModel,
       dependencies.puterChat,
+      fetchImpl,
     ),
   ]);
 
@@ -203,6 +253,7 @@ export async function generateChatReply(
     synthesisMessages,
     configuration.furtherModel,
     dependencies.puterChat,
+    fetchImpl,
   );
 
   return {

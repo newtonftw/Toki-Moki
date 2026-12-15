@@ -3,7 +3,7 @@ import { createApp } from "./app.js";
 
 const nodeMajorVersion = Number(process.versions.node.split(".")[0]);
 if (nodeMajorVersion < 24) {
-  throw new Error("The Puter.js backend requires Node.js 24 or later.");
+  throw new Error("The Toki Moki API requires Node.js 24 or later.");
 }
 
 const port = Number(process.env.PORT || 3001);
