@@ -8,7 +8,7 @@ import {
 
 const configuredEnvironment = {
   PUTER_AUTH_TOKEN: "test-puter-token",
-  PUTER_CLAUDE_MODEL: "claude-sonnet-5.5",
+  PUTER_CLAUDE_MODEL: "anthropic/claude-sonnet-5-5",
   PUTER_GEMINI_MODEL: "google/gemini-3.8-flash",
 };
 
@@ -41,7 +41,7 @@ test("runs both models and returns Further's synthesized response", async () => 
   assert.equal(calls.length, 3);
   assert.deepEqual(
     calls.slice(0, 2).map(({ model }) => model).sort(),
-    ["claude-sonnet-5.5", "google/gemini-3.8-flash"],
+    ["anthropic/claude-sonnet-5-5", "google/gemini-3.8-flash"],
   );
   assert.equal(calls[2].model, "google/gemini-3.8-flash");
 });

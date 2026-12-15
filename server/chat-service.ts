@@ -91,7 +91,7 @@ function readConfiguration(env: Environment): ModelConfiguration {
   }
 
   const puterClaudeModel =
-    env.PUTER_CLAUDE_MODEL?.trim() || "claude-sonnet-5.5";
+    env.PUTER_CLAUDE_MODEL?.trim() || "anthropic/claude-sonnet-5-5";
   const puterGeminiModel =
     env.PUTER_GEMINI_MODEL?.trim() || "google/gemini-3.8-flash";
   const furtherModel = env.FURTHER_MODEL?.trim() || puterGeminiModel;
