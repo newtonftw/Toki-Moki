@@ -210,6 +210,50 @@ test("uses OpenRouter for Muse Ember 1.1 mode", async () => {
   assert.equal(requestBody?.messages[0].role, "system");
 });
 
+test("uses OpenRouter Chat Completions for Nemotron 3.5 Lightning mode", async () => {
+  let requestUrl = "";
+  let requestHeaders: Headers | undefined;
+  let requestBody: {
+    model: string;
+    stream: boolean;
+    messages: Array<{ role: string; content: string }>;
+  } | undefined;
+  const fetchImpl: typeof fetch = async (input, init) => {
+    requestUrl = String(input);
+    requestHeaders = new Headers(init?.headers);
+    requestBody = JSON.parse(String(init?.body)) as typeof requestBody;
+    return new Response(
+      JSON.stringify({
+        choices: [
+          { message: { role: "assistant", content: "Nemotron response" } },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  };
+
+  const result = await generateChatReply(
+    {
+      projectId: "project-one",
+      prompt: "Hello",
+      mode: "nemotron",
+      history: [{ role: "user", content: "Earlier message" }],
+    },
+    { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
+  );
+
+  assert.equal(result.answer, "Nemotron response");
+  assert.equal(result.orchestrator, "Nemotron 3.5 Lightning");
+  assert.deepEqual(result.contributors, ["Nemotron 3.5 Lightning"]);
+  assert.equal(requestUrl, "https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(requestHeaders?.get("authorization"), "Bearer test-openrouter-key");
+  assert.equal(requestBody?.model, "nvidia/nemotron-3.5-lightning");
+  assert.equal(requestBody?.stream, false);
+  assert.equal(requestBody?.messages[0].role, "system");
+  assert.equal(requestBody?.messages[1].content, "Earlier message");
+  assert.equal(requestBody?.messages[2].content, "Hello");
+});
+
 test("uses Perplexity Decider as the default through OpenRouter Decisions", async () => {
   let requestUrl = "";
   let requestHeaders: Headers | undefined;
@@ -314,6 +358,19 @@ test("requires an OpenRouter API key for Perplexity Decider mode", async () => {
   await assert.rejects(
     generateChatReply(
       { projectId: "project-one", prompt: "Hello", mode: "decider" },
+      { env: {} },
+    ),
+    (error: unknown) =>
+      error instanceof ChatServiceError &&
+      error.statusCode === 503 &&
+      error.message.includes("OPENROUTER_API_KEY"),
+  );
+});
+
+test("requires an OpenRouter API key for Nemotron mode", async () => {
+  await assert.rejects(
+    generateChatReply(
+      { projectId: "project-one", prompt: "Hello", mode: "nemotron" },
       { env: {} },
     ),
     (error: unknown) =>

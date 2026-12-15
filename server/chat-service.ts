@@ -9,7 +9,7 @@ export interface ChatRequest {
   projectId: string;
   prompt: string;
   history?: ChatTurn[];
-  mode?: "decider" | "further" | "gemini" | "glm" | "muse";
+  mode?: "decider" | "further" | "gemini" | "glm" | "muse" | "nemotron";
 }
 
 export interface ChatResponse {
@@ -20,7 +20,8 @@ export interface ChatResponse {
     | "Further"
     | "Gemini"
     | "GLM 5.3 Flash"
-    | "Muse Ember 1.1";
+    | "Muse Ember 1.1"
+    | "Nemotron 3.5 Lightning";
   contributors: string[];
 }
 
@@ -629,7 +630,8 @@ export async function generateChatReply(
     mode !== "further" &&
     mode !== "gemini" &&
     mode !== "glm" &&
-    mode !== "muse"
+    mode !== "muse" &&
+    mode !== "nemotron"
   ) {
     throw new ChatServiceError("The selected model mode is not supported.", 400);
   }
@@ -737,6 +739,33 @@ export async function generateChatReply(
       projectId,
       orchestrator: "Muse Ember 1.1",
       contributors: ["Muse Ember 1.1"],
+    };
+  }
+
+  if (mode === "nemotron") {
+    const apiKey = env.OPENROUTER_API_KEY?.trim();
+    if (!apiKey) {
+      throw new ChatServiceError(
+        "Configure OPENROUTER_API_KEY in the server environment to use Nemotron 3.5 Lightning.",
+        503,
+      );
+    }
+
+    const model =
+      env.OPENROUTER_NEMOTRON_MODEL?.trim() ||
+      "nvidia/nemotron-3.5-lightning";
+    const answer = await callOpenRouter(
+      apiKey,
+      model,
+      "You are NVIDIA Nemotron 3.5 Lightning. Answer the user's request clearly and directly.",
+      messages,
+      fetchImpl,
+    );
+    return {
+      answer,
+      projectId,
+      orchestrator: "Nemotron 3.5 Lightning",
+      contributors: ["Nemotron 3.5 Lightning"],
     };
   }
 

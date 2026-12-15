@@ -1,5 +1,5 @@
 export type ProjectColor = "violet" | "blue" | "pink";
-export type ModelMode = "decider" | "further" | "gemini" | "glm" | "muse";
+export type ModelMode = "decider" | "further" | "gemini" | "glm" | "muse" | "nemotron";
 
 export interface Project {
   id: string;

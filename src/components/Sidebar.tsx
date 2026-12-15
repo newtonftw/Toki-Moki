@@ -319,7 +319,7 @@ function SidebarContent({
                     value={modelMode}
                     onChange={(event) => {
                       const value = event.target.value;
-                      if (value === "decider" || value === "further" || value === "gemini" || value === "glm" || value === "muse") {
+                      if (value === "decider" || value === "further" || value === "gemini" || value === "glm" || value === "muse" || value === "nemotron") {
                         onModelModeChange(value);
                       }
                     }}
@@ -330,6 +330,7 @@ function SidebarContent({
                     <option value="gemini">Gemini only · Google API</option>
                     <option value="glm">GLM 5.3 Flash · Ollama Cloud</option>
                     <option value="muse">Muse Ember 1.1 · OpenRouter</option>
+                    <option value="nemotron">Nemotron 3.5 Lightning · OpenRouter</option>
                   </select>
                 </label>
                 {modelMode === "decider" ? (
@@ -342,6 +343,17 @@ function SidebarContent({
                       recommended next step, and urgency. This Decisions API
                       model does not generate conversational answers. Set
                       OPENROUTER_API_KEY in the server environment variables.
+                    </p>
+                  </>
+                ) : modelMode === "nemotron" ? (
+                  <>
+                    <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
+                      Nemotron 3.5 Lightning · OpenRouter
+                    </p>
+                    <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
+                      Uses NVIDIA Nemotron 3.5 Lightning through OpenRouter&apos;s
+                      Chat Completions API. Set OPENROUTER_API_KEY in the server
+                      environment variables.
                     </p>
                   </>
                 ) : modelMode === "gemini" ? (

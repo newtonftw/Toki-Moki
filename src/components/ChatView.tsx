@@ -45,6 +45,8 @@ function getModelName(mode: ModelMode): string {
       return "GLM 5.3 Flash · Ollama Cloud";
     case "muse":
       return "Muse Ember 1.1 · OpenRouter";
+    case "nemotron":
+      return "Nemotron 3.5 Lightning · OpenRouter";
     case "further":
       return "Claude Fable 5.2 + Gemini · Further";
   }
@@ -73,6 +75,8 @@ function MessageBubble({ message }: { message: ChatMessage }) {
                 ? "GLM 5.3 Flash"
                 : message.assistantMode === "muse"
                   ? "Muse Ember 1.1"
+                  : message.assistantMode === "nemotron"
+                    ? "Nemotron 3.5 Lightning"
               : "Further · Combined response"}
         </p>
         <div
@@ -121,6 +125,8 @@ export default function ChatView({
         ? ["GLM 5.3 Flash"]
         : modelMode === "muse"
           ? ["Muse Ember 1.1"]
+          : modelMode === "nemotron"
+            ? ["Nemotron 3.5 Lightning"]
           : ["Claude Fable 5.2", "Gemini"];
   const selectedModelLabel = getModelName(modelMode);
   const activeMode = runningModelMode ?? modelMode;
@@ -276,6 +282,8 @@ export default function ChatView({
                           ? "GLM 5.3 Flash is responding"
                           : activeMode === "muse"
                             ? "Muse Ember 1.1 is responding"
+                              : activeMode === "nemotron"
+                                ? "Nemotron 3.5 Lightning is responding"
                             : "Further is coordinating both model groups"}
                     </p>
                     <p className="mt-1 text-[12px] text-[#8a8095]">
@@ -365,7 +373,7 @@ export default function ChatView({
                         value={modelMode}
                         onChange={(event) => {
                           const value = event.target.value;
-                          if (value === "decider" || value === "further" || value === "gemini" || value === "glm" || value === "muse") {
+                          if (value === "decider" || value === "further" || value === "gemini" || value === "glm" || value === "muse" || value === "nemotron") {
                             onModelModeChange(value);
                           }
                         }}
@@ -376,6 +384,7 @@ export default function ChatView({
                         <option value="gemini">Gemini only · Google API</option>
                         <option value="glm">GLM 5.3 Flash · Ollama Cloud</option>
                         <option value="muse">Muse Ember 1.1 · OpenRouter</option>
+                        <option value="nemotron">Nemotron 3.5 Lightning · OpenRouter</option>
                       </select>
                     </label>
                     <div className="mx-2.5 rounded-lg bg-[#f5f1fa] px-2.5 py-2 text-[10px]">
@@ -412,6 +421,8 @@ export default function ChatView({
                           ? "Uses GLM 5.3 Flash through Ollama Cloud with a server-side API key."
                           : modelMode === "muse"
                             ? "Uses Muse Ember 1.1 through OpenRouter with a server-side API key."
+                            : modelMode === "nemotron"
+                              ? "Uses NVIDIA Nemotron 3.5 Lightning through OpenRouter with a server-side API key."
                             : "Hypervesion is not a model. Further connects Claude and Gemini so they can work together."}
                     </p>
                     {modelMode === "further" && (
@@ -452,6 +463,8 @@ export default function ChatView({
                 ? "GLM 5.3 Flash via Ollama Cloud · Chats stay organized by project"
                 : modelMode === "muse"
                   ? "Muse Ember 1.1 via OpenRouter · Chats stay organized by project"
+                  : modelMode === "nemotron"
+                    ? "Nemotron 3.5 Lightning via OpenRouter · Chats stay organized by project"
                   : "Further coordinates both model groups · Chats stay organized by project"}
           </p>
         </div>
