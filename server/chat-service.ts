@@ -1,4 +1,4 @@
-import { createRequire } from "node:module";
+import { init as initPuter } from "@heyputer/puter.js/src/init.cjs";
 
 export type ChatRole = "user" | "assistant";
 
@@ -44,27 +44,6 @@ interface ServiceDependencies {
 interface ProviderMessage {
   role: ChatRole;
   content: string;
-}
-
-interface PuterMessage {
-  role: "system" | ChatRole;
-  content: string;
-}
-
-interface PuterResponse {
-  message?: {
-    content?: unknown;
-  };
-}
-
-interface PuterClient {
-  ai: {
-    chat: (input: { model: string; messages: PuterMessage[] }) => Promise<PuterResponse>;
-  };
-}
-
-interface PuterSdkModule {
-  init: (authToken: string) => PuterClient;
 }
 
 export class ChatServiceError extends Error {
@@ -141,17 +120,14 @@ async function callPuter(
       return answer;
     }
 
-    const sdk = createRequire(import.meta.url)(
-      "@heyputer/puter.js/src/init.cjs",
-    ) as PuterSdkModule;
-    const puter = sdk.init(configuration.puterAuthToken);
-    const response = await puter.ai.chat({
-      model,
-      messages: [
+    const puter = initPuter(configuration.puterAuthToken);
+    const response = await puter.ai.chat(
+      [
         { role: "system", content: system },
         ...messages,
       ],
-    });
+      { model, normalize: true },
+    );
     const content = response.message?.content;
     const answer =
       typeof content === "string" ? content.trim() : String(content ?? "").trim();
