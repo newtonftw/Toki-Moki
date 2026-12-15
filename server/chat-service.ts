@@ -126,7 +126,7 @@ const OPENROUTER_CHAT_CONFIGS: Record<
   },
   "toolcall-fast": {
     modelEnv: "OPENROUTER_TOOLCALL_FAST_MODEL",
-    model: "scaledown/toolcall-fast",
+    model: "scaledown/toolcall-fast:free",
     name: "Toolcall Fast",
     system:
       "You are ScaleDown Toolcall Fast. Answer the user's request clearly and directly using the deliver_chat_answer function. Do not claim to have performed actions or accessed information that you have not.",
@@ -152,7 +152,7 @@ Product and frontend:
 
 Models and behavior:
 - Default: NVIDIA Nemotron 3.5 Lightning via OpenRouter Chat Completions, model ID nvidia/nemotron-3.5-lightning.
-- Other OpenRouter chat choices: Nemotron 3.5 Super VL (nvidia/nemotron-3.5-super-vl), Gemma 4 26B A4B (google/gemma-4-26b-a4b-it), Gemma 4 31B (google/gemma-4-31b-it), ScaleDown Toolcall Fast (scaledown/toolcall-fast), GLM 5.3 (z-ai/glm-5.3), and Muse Ember 1.1 (meta/muse-ember-1.1:free).
+- Other OpenRouter chat choices: Nemotron 3.5 Super VL (nvidia/nemotron-3.5-super-vl), Gemma 4 26B A4B (google/gemma-4-26b-a4b-it), Gemma 4 31B (google/gemma-4-31b-it), ScaleDown Toolcall Fast (scaledown/toolcall-fast:free), GLM 5.3 (z-ai/glm-5.3), and Muse Ember 1.1 (meta/muse-ember-1.1:free).
 - Perplexity Decider Flash V1.3 (perplexity/pplx-decider-flash-v1.3) uses OpenRouter's Decisions API. It returns structured request type, next step, and urgency analysis, not a conversational response.
 - Further runs Claude Fable 5.2 and Gemini through Puter, then asks a Further synthesis call to combine their answers. This mode requires PUTER_AUTH_TOKEN.
 - Gemini-only uses Google's official Gemini generateContent API and GOOGLE_API_KEY.
@@ -552,6 +552,12 @@ async function callOpenRouter(
       .join("[redacted]")
       .slice(0, 500);
     console.error(`OpenRouter request failed for model ${model}: ${safeDetail}`);
+    if (detail && /no endpoints found/i.test(detail)) {
+      throw new ChatServiceError(
+        `No OpenRouter endpoints are currently available for ${model}. Try again later or check the model's availability.`,
+        503,
+      );
+    }
     throw new ChatServiceError(
       `OpenRouter request failed (${response.status}). Check the API key, credits, and model access.`,
       502,
@@ -977,7 +983,12 @@ export async function generateChatReply(
       );
     }
 
-    const model = env[configuration.modelEnv]?.trim() || configuration.model;
+    const configuredModel =
+      env[configuration.modelEnv]?.trim() || configuration.model;
+    const model =
+      mode === "toolcall-fast" && configuredModel === "scaledown/toolcall-fast"
+        ? configuration.model
+        : configuredModel;
     const answer = await callOpenRouter(
       apiKey,
       model,

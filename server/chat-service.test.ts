@@ -358,7 +358,13 @@ test("turns Toolcall Fast's required answer tool call into chat text", async () 
 
   const result = await generateChatReply(
     { projectId: "project-one", prompt: "Hello", mode: "toolcall-fast" },
-    { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
+    {
+      env: {
+        OPENROUTER_API_KEY: "test-openrouter-key",
+        OPENROUTER_TOOLCALL_FAST_MODEL: "scaledown/toolcall-fast",
+      },
+      fetchImpl,
+    },
   );
 
   assert.equal(result.answer, "Toolcall Fast chat answer");
@@ -368,7 +374,7 @@ test("turns Toolcall Fast's required answer tool call into chat text", async () 
     "https://openrouter.ai/api/v1/chat/completions",
   );
   assert.equal(requestHeaders?.get("authorization"), "Bearer test-openrouter-key");
-  assert.equal(requestBody?.model, "scaledown/toolcall-fast");
+  assert.equal(requestBody?.model, "scaledown/toolcall-fast:free");
   assert.equal(requestBody?.stream, false);
   assert.equal(requestBody?.max_tokens, undefined);
   assert.equal(requestBody?.tool_choice, "required");
@@ -376,6 +382,30 @@ test("turns Toolcall Fast's required answer tool call into chat text", async () 
   assert.deepEqual(requestBody?.tools?.[0].function.parameters.required, [
     "answer",
   ]);
+});
+
+test("reports when OpenRouter has no Toolcall Fast endpoint", async () => {
+  const fetchImpl: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({
+        error: {
+          code: 404,
+          message: "No endpoints found for scaledown/toolcall-fast:free",
+        },
+      }),
+      { status: 404, headers: { "content-type": "application/json" } },
+    );
+
+  await assert.rejects(
+    generateChatReply(
+      { projectId: "project-one", prompt: "Hello", mode: "toolcall-fast" },
+      { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
+    ),
+    (error: unknown) =>
+      error instanceof ChatServiceError &&
+      error.statusCode === 503 &&
+      error.message.includes("No OpenRouter endpoints are currently available"),
+  );
 });
 
 test("routes each additional OpenRouter model to its configured model ID", async () => {
@@ -400,7 +430,7 @@ test("routes each additional OpenRouter model to its configured model ID", async
     },
     {
       mode: "toolcall-fast",
-      model: "scaledown/toolcall-fast",
+      model: "scaledown/toolcall-fast:free",
       name: "Toolcall Fast",
       expectsMaxTokens: false,
     },
