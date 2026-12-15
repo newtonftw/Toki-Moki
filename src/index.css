@@ -1,6 +1,18 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@700;800&display=swap');
 @import "tailwindcss";
 
+:root {
+  color-scheme: light;
+  --app-bg: #f9f8fc;
+  --text-primary: #20182d;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --app-bg: #17141d;
+  --text-primary: #f1edf6;
+}
+
 @layer base {
   html {
     height: 100%;
@@ -11,8 +23,8 @@
     min-width: 320px;
     height: 100%;
     margin: 0;
-    background: #f9f8fc;
-    color: #20182d;
+    background: var(--app-bg);
+    color: var(--text-primary);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
@@ -30,6 +42,113 @@
   #root {
     height: 100%;
   }
+}
+
+:root[data-theme="dark"] #root .bg-white,
+:root[data-theme="dark"] #root [class~="bg-white/70"],
+:root[data-theme="dark"] #root [class~="bg-white/80"],
+:root[data-theme="dark"] #root [class~="bg-white/85"],
+:root[data-theme="dark"] #root [class~="bg-[#fdfcff]"] {
+  background-color: #211d29 !important;
+}
+
+:root[data-theme="dark"] #root [class~="bg-[#f9f8fc]"],
+:root[data-theme="dark"] #root [class~="bg-[#f9f8fc]/90"] {
+  background-color: #17141d !important;
+}
+
+:root[data-theme="dark"] #root [class~="bg-[#f5f1fa]"] {
+  background-color: #2c2635 !important;
+}
+
+:root[data-theme="dark"] #root [class~="bg-[#eee7fb]"],
+:root[data-theme="dark"] #root [class~="bg-[#eee7fb]/70"],
+:root[data-theme="dark"] #root [class~="bg-[#eee7fb]/65"] {
+  background-color: #352b43 !important;
+}
+
+:root[data-theme="dark"] #root [class~="hover:bg-white/80"]:hover {
+  background-color: #2c2635 !important;
+}
+
+:root[data-theme="dark"] #root [class~="bg-[#e9e1f4]"] {
+  background-color: #3a2f4a !important;
+}
+
+:root[data-theme="dark"] #root [class~="bg-[#fff4f5]"] {
+  background-color: #3d242d !important;
+}
+
+:root[data-theme="dark"] #root [class~="bg-[#d8d1df]"],
+:root[data-theme="dark"] #root [class~="bg-[#d8cceb]"] {
+  background-color: #594b68 !important;
+}
+
+:root[data-theme="dark"] #root [class~="text-[#20182d]"],
+:root[data-theme="dark"] #root [class~="text-[#30283a]"] {
+  color: #f1edf6 !important;
+}
+
+:root[data-theme="dark"] #root [class~="text-[#35264d]"],
+:root[data-theme="dark"] #root [class~="text-[#352b43]"],
+:root[data-theme="dark"] #root [class~="text-[#40384b]"] {
+  color: #e6e0eb !important;
+}
+
+:root[data-theme="dark"] #root [class~="text-[#8f344b]"] {
+  color: #f0a7b5 !important;
+}
+
+:root[data-theme="dark"] #root [class~="text-[#534b60]"],
+:root[data-theme="dark"] #root [class~="text-[#776d83]"],
+:root[data-theme="dark"] #root [class~="text-[#81778b]"],
+:root[data-theme="dark"] #root [class~="text-[#877d91]"],
+:root[data-theme="dark"] #root [class~="text-[#8a8095]"] {
+  color: #c1b8cb !important;
+}
+
+:root[data-theme="dark"] #root [class~="text-[#948a9f]"],
+:root[data-theme="dark"] #root [class~="text-[#a39aac]"],
+:root[data-theme="dark"] #root [class~="text-[#a49bac]"],
+:root[data-theme="dark"] #root [class~="text-[#aaa1b1]"],
+:root[data-theme="dark"] #root [class~="text-[#a198aa]"] {
+  color: #a79db1 !important;
+}
+
+:root[data-theme="dark"] #root [class~="text-[#7955ad]"],
+:root[data-theme="dark"] #root [class~="text-[#68419f]"],
+:root[data-theme="dark"] #root [class~="text-[#5c32a6]"],
+:root[data-theme="dark"] #root [class~="text-[#4e288f]"],
+:root[data-theme="dark"] #root [class~="text-[#7448bc]"],
+:root[data-theme="dark"] #root [class~="text-[#7046ad]"],
+:root[data-theme="dark"] #root [class~="text-[#65409e]"] {
+  color: #cbb9e4 !important;
+}
+
+:root[data-theme="dark"] #root [class~="border-[#e2dbee]"],
+:root[data-theme="dark"] #root [class~="border-[#e5dff0]"],
+:root[data-theme="dark"] #root [class~="border-[#e8e2ee]"],
+:root[data-theme="dark"] #root [class~="border-[#e7e1ed]"],
+:root[data-theme="dark"] #root [class~="border-[#ebe6f1]"],
+:root[data-theme="dark"] #root [class~="border-[#eeeaf2]"],
+:root[data-theme="dark"] #root [class~="border-[#f0edf3]"] {
+  border-color: #3a3444 !important;
+}
+
+:root[data-theme="dark"] #root [class~="border-[#d8cceb]"] {
+  border-color: #57496a !important;
+}
+
+:root[data-theme="dark"] #root ::placeholder {
+  color: #938aa1 !important;
+}
+
+:root[data-theme="dark"] #root ::-webkit-scrollbar-thumb {
+  background: #51485e;
+}
+
+:root[data-theme="dark"] #root ::-webkit-scrollbar-thumb:hover {
+  background: #6a5b7a;
 }
 
 .font-display {

@@ -45,8 +45,18 @@ function getModelName(mode: ModelMode): string {
   return MODEL_OPTIONS[mode].label;
 }
 
+function getModelColorStyle(mode: ModelMode) {
+  const { background, foreground, border } = MODEL_OPTIONS[mode].color;
+  return {
+    backgroundColor: background,
+    color: foreground,
+    borderColor: border,
+  };
+}
+
 function MessageBubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
+  const modelColor = MODEL_OPTIONS[message.assistantMode ?? "further"].color;
   return (
     <article className={`flex gap-3 ${isUser ? "flex-row-reverse" : ""}`}>
       {isUser ? (
@@ -57,7 +67,20 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         <TokiOrb size="sm" />
       )}
       <div className={`max-w-[min(78%,680px)] ${isUser ? "text-right" : ""}`}>
-        <p className={`mb-1.5 text-[11px] font-bold ${isUser ? "text-[#877d91]" : "text-[#7955ad]"}`}>
+        <p
+          style={
+            isUser
+              ? undefined
+              : {
+                  backgroundColor: modelColor.background,
+                  color: modelColor.foreground,
+                  border: `1px solid ${modelColor.border}`,
+                }
+          }
+          className={`mb-1.5 text-[11px] font-bold ${
+            isUser ? "text-[#877d91]" : "inline-flex rounded-full px-2 py-0.5"
+          }`}
+        >
           {isUser
             ? "You"
             : message.assistantMode
@@ -65,6 +88,11 @@ function MessageBubble({ message }: { message: ChatMessage }) {
               : "Further · Combined response"}
         </p>
         <div
+          style={
+            !isUser
+              ? { borderColor: modelColor.border }
+              : undefined
+          }
           className={`rounded-[20px] px-4 py-3.5 text-left text-[14px] leading-[1.75] ${
             isUser
               ? "rounded-tr-md bg-[#eee7fb] text-[#35264d]"
@@ -107,6 +135,7 @@ export default function ChatView({
       : [getModelName(modelMode).split(" · ")[0]];
   const selectedModelLabel = getModelName(modelMode);
   const activeMode = runningModelMode ?? modelMode;
+  const activeModelColor = MODEL_OPTIONS[activeMode].color;
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -163,7 +192,10 @@ export default function ChatView({
           </span>
           <div className="min-w-0">
             <h1 className="truncate text-[13px] font-bold text-[#20182d]">{project.name}</h1>
-            <p className="truncate text-[10px] font-semibold text-[#948a9f]">
+            <p
+              style={getModelColorStyle(modelMode)}
+              className="mt-0.5 w-fit max-w-full truncate rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+            >
               Selected model: {selectedModelLabel}
             </p>
           </div>
@@ -250,7 +282,13 @@ export default function ChatView({
                 <article className="flex items-center gap-3">
                   <TokiOrb size="sm" active />
                   <div>
-                    <p className="text-[11px] font-bold text-[#7955ad]">
+                    <p
+                      style={{
+                        backgroundColor: activeModelColor.background,
+                        color: activeModelColor.foreground,
+                      }}
+                      className="inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold"
+                    >
                       {activeMode === "decider"
                         ? "Perplexity Decider is analyzing the request"
                         : activeMode === "further"
@@ -325,7 +363,8 @@ export default function ChatView({
                   onClick={() => setModelPickerOpen((open) => !open)}
                   title={`Selected model: ${selectedModelLabel}`}
                   aria-label={`Model settings. Selected: ${selectedModelLabel}`}
-                  className="flex max-w-[240px] items-center gap-1.5 rounded-full bg-[#f5f1fa] px-2.5 py-1.5 text-[10px] font-bold text-[#68419f] transition hover:bg-[#eee7fb]"
+                  style={getModelColorStyle(modelMode)}
+                  className="flex max-w-[240px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-bold transition hover:brightness-95"
                 >
                   <Sparkles className="size-3 shrink-0" />
                   <span className="truncate">{selectedModelLabel}</span>
@@ -350,15 +389,34 @@ export default function ChatView({
                             onModelModeChange(value);
                           }
                         }}
+                        style={getModelColorStyle(modelMode)}
                         className="mt-1.5 w-full rounded-lg border border-[#e8e2ee] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#40384b] outline-none focus:border-[#7955ad]"
                       >
                         {Object.entries(MODEL_OPTIONS).map(([value, option]) => (
-                          <option key={value} value={value}>{option.label}</option>
+                          <option
+                            key={value}
+                            value={value}
+                            style={{
+                              backgroundColor: option.color.background,
+                              color: option.color.foreground,
+                            }}
+                          >
+                            {option.label}
+                          </option>
                         ))}
                       </select>
                     </label>
-                    <div className="mx-2.5 rounded-lg bg-[#f5f1fa] px-2.5 py-2 text-[10px]">
-                      <p className="font-bold text-[#68419f]">
+                    <div
+                      style={{
+                        backgroundColor: activeModelColor.background,
+                        border: `1px solid ${activeModelColor.border}`,
+                      }}
+                      className="mx-2.5 rounded-lg px-2.5 py-2 text-[10px]"
+                    >
+                      <p
+                        style={{ color: activeModelColor.foreground }}
+                        className="font-bold"
+                      >
                         {runningModelMode ? "Running now" : "Selected model"}
                       </p>
                       <p className="mt-0.5 text-[#40384b]">
@@ -376,7 +434,10 @@ export default function ChatView({
                           {index > 0 && (
                             <span aria-hidden="true" className="text-[#a49bac]">+</span>
                           )}
-                          <span className="rounded-full bg-[#f5f1fa] px-2.5 py-1.5">
+                          <span
+                            style={getModelColorStyle(modelMode)}
+                            className="rounded-full px-2.5 py-1.5"
+                          >
                             {model}
                           </span>
                         </div>
@@ -414,7 +475,10 @@ export default function ChatView({
               </button>
             </div>
           </form>
-          <p className="mx-auto mt-2.5 max-w-[820px] text-center text-[10px] text-[#a198aa]">
+          <p
+            style={getModelColorStyle(modelMode)}
+            className="mx-auto mt-2.5 w-fit max-w-full rounded-full border px-2.5 py-1 text-center text-[10px]"
+          >
             {modelMode === "decider"
               ? "Perplexity Decider · Structured decision analysis"
               : modelMode === "further"

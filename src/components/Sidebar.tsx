@@ -8,6 +8,8 @@ import {
   Plus,
   Settings,
   Sparkles,
+  Sun,
+  Moon,
   X,
 } from "lucide-react";
 import {
@@ -15,6 +17,7 @@ import {
   MODEL_OPTIONS,
   type ModelMode,
   type Project,
+  type ThemeMode,
 } from "../types";
 import TokiOrb from "./TokiOrb";
 
@@ -31,12 +34,14 @@ interface SidebarProps {
   enterToSend: boolean;
   showSuggestions: boolean;
   modelMode: ModelMode;
+  theme: ThemeMode;
   onSelectProject: (projectId: string) => void;
   onCreateProject: (name: string) => void;
   onNewChat: () => void;
   onCloseMobile: () => void;
   onEnterToSendChange: (enabled: boolean) => void;
   onShowSuggestionsChange: (enabled: boolean) => void;
+  onThemeChange: (theme: ThemeMode) => void;
   onModelModeChange: (mode: ModelMode) => void;
 }
 
@@ -83,12 +88,14 @@ function SidebarContent({
   enterToSend,
   showSuggestions,
   modelMode,
+  theme,
   onSelectProject,
   onCreateProject,
   onNewChat,
   onCloseMobile,
   onEnterToSendChange,
   onShowSuggestionsChange,
+  onThemeChange,
   onModelModeChange,
 }: Omit<SidebarProps, "mobileOpen">) {
   const [showProjectForm, setShowProjectForm] = useState(false);
@@ -296,6 +303,57 @@ function SidebarContent({
 
               <section className="mt-5 rounded-[16px] border border-[#e8e2ee] bg-white px-4 py-3">
                 <h3 className="text-[11px] font-extrabold uppercase tracking-[1.1px] text-[#7955ad]">
+                  Appearance
+                </h3>
+                <div
+                  aria-label="Color theme"
+                  className="mt-2 grid grid-cols-2 gap-2"
+                  role="group"
+                >
+                  {(["light", "dark"] as const).map((themeOption) => {
+                    const selected = theme === themeOption;
+                    const Icon = themeOption === "light" ? Sun : Moon;
+                    return (
+                      <button
+                        key={themeOption}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => onThemeChange(themeOption)}
+                        style={{
+                          backgroundColor: selected
+                            ? themeOption === "dark"
+                              ? "#342d3f"
+                              : "#f5f1fa"
+                            : theme === "dark"
+                              ? "#211d29"
+                              : "#ffffff",
+                          color: selected
+                            ? themeOption === "dark"
+                              ? "#e9e1f4"
+                              : "#68419f"
+                            : theme === "dark"
+                              ? "#b3aabe"
+                              : "#776d83",
+                          borderColor: selected
+                            ? themeOption === "dark"
+                              ? "#7955ad"
+                              : "#d8cceb"
+                            : theme === "dark"
+                              ? "#3a3444"
+                              : "#e8e2ee",
+                        }}
+                        className="flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-semibold transition"
+                      >
+                        <Icon className="size-4" />
+                        {themeOption === "light" ? "Light" : "Dark"}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="mt-5 rounded-[16px] border border-[#e8e2ee] bg-white px-4 py-3">
+                <h3 className="text-[11px] font-extrabold uppercase tracking-[1.1px] text-[#7955ad]">
                   Chat preferences
                 </h3>
                 <div className="mt-2 divide-y divide-[#f0edf3]">
@@ -328,14 +386,35 @@ function SidebarContent({
                         onModelModeChange(value);
                       }
                     }}
+                    style={{
+                      backgroundColor: MODEL_OPTIONS[modelMode].color.background,
+                      color: MODEL_OPTIONS[modelMode].color.foreground,
+                      borderColor: MODEL_OPTIONS[modelMode].color.border,
+                    }}
                     className="mt-1.5 w-full rounded-xl border border-[#e8e2ee] bg-[#fdfcff] px-3 py-2 text-[12px] font-semibold text-[#40384b] outline-none focus:border-[#7955ad]"
                   >
                     {Object.entries(MODEL_OPTIONS).map(([value, option]) => (
-                      <option key={value} value={value}>{option.label}</option>
+                      <option
+                        key={value}
+                        value={value}
+                        style={{
+                          backgroundColor: option.color.background,
+                          color: option.color.foreground,
+                        }}
+                      >
+                        {option.label}
+                      </option>
                     ))}
                   </select>
                 </label>
-                <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
+                <p
+                  style={{
+                    backgroundColor: MODEL_OPTIONS[modelMode].color.background,
+                    color: MODEL_OPTIONS[modelMode].color.foreground,
+                    border: `1px solid ${MODEL_OPTIONS[modelMode].color.border}`,
+                  }}
+                  className="mt-3 rounded-full px-3 py-2 text-center text-[12px] font-bold"
+                >
                   {MODEL_OPTIONS[modelMode].label}
                 </p>
                 <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
@@ -374,12 +453,14 @@ export default function Sidebar(props: SidebarProps) {
     enterToSend: props.enterToSend,
     showSuggestions: props.showSuggestions,
     modelMode: props.modelMode,
+    theme: props.theme,
     onSelectProject: props.onSelectProject,
     onCreateProject: props.onCreateProject,
     onNewChat: props.onNewChat,
     onCloseMobile: props.onCloseMobile,
     onEnterToSendChange: props.onEnterToSendChange,
     onShowSuggestionsChange: props.onShowSuggestionsChange,
+    onThemeChange: props.onThemeChange,
     onModelModeChange: props.onModelModeChange,
   };
 

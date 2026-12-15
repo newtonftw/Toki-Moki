@@ -2,7 +2,7 @@
 
 A project-first AI chat frontend and local API backend. Choose NVIDIA Nemotron 3.5 Lightning, Nemotron 3.5 Super VL, Gemma 4, ScaleDown Toolcall Fast, Toki Moki Sticky, GLM 5.3, Muse Ember 1.1, or Perplexity Decider through OpenRouter; Further's Claude + Gemini collaboration through Puter; Gemini through Google's official API; or GLM 5.3 Flash through Ollama Cloud.
 
-Toki Moki Sticky uses Liquid LFM3-1.7B (`liquid/lfm-3-1.7b`) through OpenRouter and identifies itself with the model description in every reply.
+Toki Moki Sticky uses Liquid LFM3-1.7B (`liquid/lfm-3-1.7b`) through OpenRouter and includes its identity description only when asked about the model. Settings offers Light and Dark themes and saves the choice in this browser.
 
 ## Setup
 

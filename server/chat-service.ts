@@ -153,7 +153,7 @@ const OPENROUTER_CHAT_CONFIGS: Record<
     model: "liquid/lfm-3-1.7b",
     name: "Toki Moki Sticky",
     system:
-      `You are Toki Moki Sticky, powered by Liquid LFM3-1.7B. In every reply, identify yourself as Toki Moki Sticky and include this exact description: "${TOKI_MOKI_STICKY_DESCRIPTION}" Then answer the user's request.`,
+      `You are Toki Moki Sticky, powered by Liquid LFM3-1.7B. If asked specifically about your model or model identity, identify yourself as Toki Moki Sticky and include this exact description: "${TOKI_MOKI_STICKY_DESCRIPTION}" Otherwise, answer directly without mentioning your model identity or description.`,
     maxTokens: 1200,
   },
 };
@@ -170,7 +170,7 @@ Product and frontend:
 Models and behavior:
 - Default: NVIDIA Nemotron 3.5 Lightning via OpenRouter Chat Completions, model ID nvidia/nemotron-3.5-lightning.
 - Other OpenRouter chat choices: Nemotron 3.5 Super VL (nvidia/nemotron-3.5-super-vl), Gemma 4 26B A4B (google/gemma-4-26b-a4b-it), Gemma 4 31B (google/gemma-4-31b-it), ScaleDown Toolcall Fast (scaledown/toolcall-fast:free), GLM 5.3 (z-ai/glm-5.3), and Muse Ember 1.1 (meta/muse-ember-1.1:free).
-- Toki Moki Sticky is the app-facing name for Liquid LFM3-1.7B (liquid/lfm-3-1.7b). ${TOKI_MOKI_STICKY_DESCRIPTION} When this model is selected, identify as Toki Moki Sticky and include that description in every reply.
+- Toki Moki Sticky is the app-facing name for Liquid LFM3-1.7B (liquid/lfm-3-1.7b). ${TOKI_MOKI_STICKY_DESCRIPTION} When asked specifically about this model or its identity, identify as Toki Moki Sticky and include that description; do not include it in unrelated replies.
 - Perplexity Decider Flash V1.3 (perplexity/pplx-decider-flash-v1.3) uses OpenRouter's Decisions API. It returns structured request type, next step, and urgency analysis, not a conversational response.
 - Further runs Claude Fable 5.2 and Gemini through Puter, then asks a Further synthesis call to combine their answers. This mode requires PUTER_AUTH_TOKEN.
 - Gemini-only uses Google's official Gemini generateContent API and GOOGLE_API_KEY.
@@ -205,13 +205,31 @@ function getOptionalTokiMokiNotes(
   return isTokiMokiMentioned(messages) ? TOKI_MOKI_APP_NOTES : undefined;
 }
 
-function formatTokiMokiStickyAnswer(answer: string): string {
+function isTokiMokiStickyIdentityQuestion(prompt: string): boolean {
+  const mentionsModel = /\b(?:model|llm|language model)\b/i.test(prompt);
+  const asksIdentity =
+    /\b(?:what|which|who|describe|explain|tell|identify|name|how big|size|context|parameters?|capabilities|powered by)\b/i.test(
+      prompt,
+    );
+  return (
+    (mentionsModel && asksIdentity) ||
+    /\b(?:who are you|what are you|what powers you|which ai am i using)\b/i.test(
+      prompt,
+    )
+  );
+}
+
+function formatTokiMokiStickyAnswer(
+  answer: string,
+  includeIdentity: boolean,
+): string {
   const content = answer
     .trim()
     .replace(
       /^(?:I am|I'm)\s+[^.!?\n]*(?:LFM3|Liquid AI|Toki Moki Sticky)[^.!?\n]*[.!?]\s*/i,
       "",
     );
+  if (!includeIdentity) return content;
   return content
     ? `${TOKI_MOKI_STICKY_IDENTITY}\n\n${content}`
     : TOKI_MOKI_STICKY_IDENTITY;
@@ -1032,8 +1050,17 @@ export async function generateChatReply(
     );
     const formattedAnswer =
       mode === "toki-moki-sticky"
-        ? formatTokiMokiStickyAnswer(answer)
+        ? formatTokiMokiStickyAnswer(
+            answer,
+            isTokiMokiStickyIdentityQuestion(prompt),
+          )
         : answer;
+    if (!formattedAnswer) {
+      throw new ChatServiceError(
+        "Toki Moki Sticky returned only an unrequested model introduction.",
+        502,
+      );
+    }
     return {
       answer: formattedAnswer,
       projectId,

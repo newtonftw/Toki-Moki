@@ -475,7 +475,11 @@ test("routes each additional OpenRouter model to its configured model ID", async
     };
 
     const result = await generateChatReply(
-      { projectId: "project-one", prompt: "Hello", mode },
+      {
+        projectId: "project-one",
+        prompt: mode === "toki-moki-sticky" ? "What model are you?" : "Hello",
+        mode,
+      },
       { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
     );
 
@@ -483,7 +487,10 @@ test("routes each additional OpenRouter model to its configured model ID", async
     assert.equal(requestBody?.model, model);
     assert.equal(requestBody?.max_tokens !== undefined, expectsMaxTokens);
     if (mode === "toki-moki-sticky") {
-      assert.match(requestBody?.messages?.[0].content ?? "", /In every reply/);
+      assert.match(
+        requestBody?.messages?.[0].content ?? "",
+        /If asked specifically about your model/,
+      );
       assert.match(
         requestBody?.messages?.[0].content ?? "",
         /A compact 1\.7B-parameter text model with a 300K-token context/,
@@ -499,6 +506,31 @@ test("routes each additional OpenRouter model to its configured model ID", async
       assert.equal(result.answer, `${name} answer`);
     }
   }
+});
+
+test("does not add the Sticky model introduction to unrelated replies", async () => {
+  const fetchImpl: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: "I am an LFM3 model, made by Liquid AI. Here is your answer.",
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+
+  const result = await generateChatReply(
+    { projectId: "project-one", prompt: "Hello", mode: "toki-moki-sticky" },
+    { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
+  );
+
+  assert.equal(result.answer, "Here is your answer.");
+  assert.doesNotMatch(result.answer, /Toki Moki Sticky|300K-token context/);
 });
 
 test("returns a setup error when the Puter token is missing", async () => {

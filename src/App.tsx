@@ -1,7 +1,15 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import Sidebar from "./components/Sidebar";
 import ChatView from "./components/ChatView";
-import type { ChatMessage, ModelMode, Project, ProjectColor } from "./types";
+import type {
+  ChatMessage,
+  ModelMode,
+  Project,
+  ProjectColor,
+  ThemeMode,
+} from "./types";
+
+const THEME_STORAGE_KEY = "toki-moki-theme";
 
 const INITIAL_PROJECTS: Project[] = [
   { id: "project-launch", name: "Toki Moki launch", color: "violet" },
@@ -19,6 +27,9 @@ export default function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [enterToSend, setEnterToSend] = useState(true);
   const [showSuggestions, setShowSuggestions] = useState(true);
+  const [theme, setTheme] = useState<ThemeMode>(() =>
+    window.localStorage.getItem(THEME_STORAGE_KEY) === "dark" ? "dark" : "light",
+  );
   const [modelMode, setModelMode] = useState<ModelMode>("nemotron");
   const [pendingByProject, setPendingByProject] = useState<Record<string, boolean>>({});
   const [runningModeByProject, setRunningModeByProject] = useState<
@@ -31,6 +42,12 @@ export default function App() {
   const messages = messagesByProject[activeProject.id] ?? [];
   const isSending = pendingByProject[activeProject.id] ?? false;
   const errorMessage = errorsByProject[activeProject.id] ?? null;
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  }, [theme]);
 
   function startNewChat() {
     setMessagesByProject((current) => ({
@@ -143,7 +160,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-dvh min-h-[560px] overflow-hidden bg-[#f9f8fc] text-[#20182d]">
+    <div className="flex h-dvh min-h-[560px] overflow-hidden bg-[var(--app-bg)] text-[var(--text-primary)]">
       <Sidebar
         projects={projects}
         activeProjectId={activeProject.id}
@@ -156,6 +173,8 @@ export default function App() {
         onEnterToSendChange={setEnterToSend}
         showSuggestions={showSuggestions}
         onShowSuggestionsChange={setShowSuggestions}
+        theme={theme}
+        onThemeChange={setTheme}
         modelMode={modelMode}
         onModelModeChange={setModelMode}
       />
