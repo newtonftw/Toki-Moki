@@ -29,9 +29,25 @@ interface ChatViewProps {
   enterToSend: boolean;
   showSuggestions: boolean;
   modelMode: ModelMode;
+  runningModelMode?: ModelMode;
   onModelModeChange: (mode: ModelMode) => void;
   isSending: boolean;
   errorMessage: string | null;
+}
+
+function getModelName(mode: ModelMode): string {
+  switch (mode) {
+    case "decider":
+      return "Perplexity Decider Flash V1.3";
+    case "gemini":
+      return "Gemini · Google API";
+    case "glm":
+      return "GLM 5.3 Flash · Ollama Cloud";
+    case "muse":
+      return "Muse Ember 1.1 · OpenRouter";
+    case "further":
+      return "Claude Fable 5.2 + Gemini · Further";
+  }
 }
 
 function MessageBubble({ message }: { message: ChatMessage }) {
@@ -49,7 +65,9 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         <p className={`mb-1.5 text-[11px] font-bold ${isUser ? "text-[#877d91]" : "text-[#7955ad]"}`}>
           {isUser
             ? "You"
-            : message.assistantMode === "gemini"
+            : message.assistantMode === "decider"
+              ? "Perplexity Decider Flash V1.3"
+              : message.assistantMode === "gemini"
               ? "Gemini"
               : message.assistantMode === "glm"
                 ? "GLM 5.3 Flash"
@@ -86,6 +104,7 @@ export default function ChatView({
   enterToSend,
   showSuggestions,
   modelMode,
+  runningModelMode,
   onModelModeChange,
   isSending,
   errorMessage,
@@ -94,21 +113,17 @@ export default function ChatView({
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const modelGroups =
-    modelMode === "gemini"
+    modelMode === "decider"
+      ? ["Perplexity Decider Flash V1.3"]
+      : modelMode === "gemini"
       ? ["Gemini"]
       : modelMode === "glm"
         ? ["GLM 5.3 Flash"]
         : modelMode === "muse"
           ? ["Muse Ember 1.1"]
           : ["Claude Fable 5.2", "Gemini"];
-  const selectedModelLabel =
-    modelMode === "gemini"
-      ? "Gemini · Google API"
-      : modelMode === "glm"
-        ? "GLM 5.3 Flash · Ollama Cloud"
-        : modelMode === "muse"
-          ? "Muse Ember 1.1 · OpenRouter"
-          : "Claude Fable 5.2 + Gemini · Further";
+  const selectedModelLabel = getModelName(modelMode);
+  const activeMode = runningModelMode ?? modelMode;
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -253,22 +268,18 @@ export default function ChatView({
                   <TokiOrb size="sm" active />
                   <div>
                     <p className="text-[11px] font-bold text-[#7955ad]">
-                      {modelMode === "gemini"
+                      {activeMode === "decider"
+                        ? "Perplexity Decider is analyzing the request"
+                        : activeMode === "gemini"
                         ? "Gemini is responding"
-                        : modelMode === "glm"
+                        : activeMode === "glm"
                           ? "GLM 5.3 Flash is responding"
-                          : modelMode === "muse"
+                          : activeMode === "muse"
                             ? "Muse Ember 1.1 is responding"
                             : "Further is coordinating both model groups"}
                     </p>
                     <p className="mt-1 text-[12px] text-[#8a8095]">
-                      {modelMode === "gemini"
-                        ? "Gemini · Google API"
-                        : modelMode === "glm"
-                          ? "GLM 5.3 Flash · Ollama Cloud"
-                          : modelMode === "muse"
-                            ? "Muse Ember 1.1 · OpenRouter"
-                            : "Claude Fable 5.2 + Gemini"}
+                      {getModelName(runningModelMode ?? modelMode)}
                     </p>
                   </div>
                 </article>
@@ -318,7 +329,11 @@ export default function ChatView({
               onKeyDown={handleKeyDown}
               rows={1}
               disabled={isSending}
-              placeholder={`Message about ${project.name}...`}
+              placeholder={
+                modelMode === "decider"
+                  ? "Describe the request you want analyzed..."
+                  : `Message about ${project.name}...`
+              }
               aria-label="Write a message"
               className="max-h-40 min-h-[48px] w-full resize-none bg-transparent px-3 py-3 text-[14px] leading-6 text-[#30283a] outline-none placeholder:text-[#a49bac]"
             />
@@ -350,18 +365,32 @@ export default function ChatView({
                         value={modelMode}
                         onChange={(event) => {
                           const value = event.target.value;
-                          if (value === "further" || value === "gemini" || value === "glm" || value === "muse") {
+                          if (value === "decider" || value === "further" || value === "gemini" || value === "glm" || value === "muse") {
                             onModelModeChange(value);
                           }
                         }}
                         className="mt-1.5 w-full rounded-lg border border-[#e8e2ee] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#40384b] outline-none focus:border-[#7955ad]"
                       >
+                        <option value="decider">Perplexity Decider Flash V1.3 · Decisions</option>
                         <option value="further">Further · Claude + Gemini</option>
                         <option value="gemini">Gemini only · Google API</option>
                         <option value="glm">GLM 5.3 Flash · Ollama Cloud</option>
                         <option value="muse">Muse Ember 1.1 · OpenRouter</option>
                       </select>
                     </label>
+                    <div className="mx-2.5 rounded-lg bg-[#f5f1fa] px-2.5 py-2 text-[10px]">
+                      <p className="font-bold text-[#68419f]">
+                        {runningModelMode ? "Running now" : "Selected model"}
+                      </p>
+                      <p className="mt-0.5 text-[#40384b]">
+                        {getModelName(runningModelMode ?? modelMode)}
+                      </p>
+                      {runningModelMode && runningModelMode !== modelMode && (
+                        <p className="mt-1 text-[#776d83]">
+                          Next message: {getModelName(modelMode)}
+                        </p>
+                      )}
+                    </div>
                     <div className="flex flex-nowrap items-center gap-x-1.5 whitespace-nowrap px-2.5 py-2 text-[11px] font-semibold text-[#40384b]">
                       {modelGroups.map((model, index) => (
                         <div key={model} className="flex items-center gap-1.5">
@@ -375,7 +404,9 @@ export default function ChatView({
                       ))}
                     </div>
                     <p className="px-2.5 py-1 text-[10px] leading-[16px] text-[#776d83]">
-                      {modelMode === "gemini"
+                      {modelMode === "decider"
+                        ? "Returns structured request type, best next step, and urgency analysis; it does not generate conversational answers."
+                        : modelMode === "gemini"
                         ? "Uses Gemini through Google's official API with a server-side Google API key."
                         : modelMode === "glm"
                           ? "Uses GLM 5.3 Flash through Ollama Cloud with a server-side API key."
@@ -413,7 +444,9 @@ export default function ChatView({
             </div>
           </form>
           <p className="mx-auto mt-2.5 max-w-[820px] text-center text-[10px] text-[#a198aa]">
-            {modelMode === "gemini"
+            {modelMode === "decider"
+              ? "Perplexity Decider · Structured decision analysis"
+              : modelMode === "gemini"
               ? "Gemini via Google API · Chats stay organized by project"
               : modelMode === "glm"
                 ? "GLM 5.3 Flash via Ollama Cloud · Chats stay organized by project"

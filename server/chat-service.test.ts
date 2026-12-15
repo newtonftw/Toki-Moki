@@ -18,6 +18,7 @@ test("runs both models and returns Further's synthesized response", async () => 
   const request: ChatRequest = {
     projectId: "project-one",
     prompt: "Help me plan the launch.",
+    mode: "further",
     history: [{ role: "user", content: "We are building a chat app." }],
   };
   const result = await generateChatReply(request, {
@@ -76,7 +77,7 @@ test("sends Puter requests through its OpenAI-compatible API", async () => {
   };
 
   const result = await generateChatReply(
-    { projectId: "project-one", prompt: "Hello" },
+    { projectId: "project-one", prompt: "Hello", mode: "further" },
     { env: configuredEnvironment, fetchImpl },
   );
 
@@ -209,10 +210,58 @@ test("uses OpenRouter for Muse Ember 1.1 mode", async () => {
   assert.equal(requestBody?.messages[0].role, "system");
 });
 
+test("uses Perplexity Decider as the default through OpenRouter Decisions", async () => {
+  let requestUrl = "";
+  let requestHeaders: Headers | undefined;
+  let requestBody: {
+    model: string;
+    state: { history: Array<{ role: string; content: string }>; currentRequest: string };
+    questions: Record<string, { type: string }>;
+  } | undefined;
+  const fetchImpl: typeof fetch = async (input, init) => {
+    requestUrl = String(input);
+    requestHeaders = new Headers(init?.headers);
+    requestBody = JSON.parse(String(init?.body)) as typeof requestBody;
+    return new Response(
+      JSON.stringify({
+        answers: {
+          request_type: { type: "choice", choice: "comparison" },
+          best_next_step: { type: "choice", choice: "compare" },
+          urgency: { type: "score", score: 1 },
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  };
+
+  const result = await generateChatReply(
+    {
+      projectId: "project-one",
+      prompt: "Should we choose A or B?",
+      history: [{ role: "user", content: "We are evaluating two options." }],
+    },
+    { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
+  );
+
+  assert.equal(result.orchestrator, "Perplexity Decider Flash V1.3");
+  assert.deepEqual(result.contributors, ["Perplexity Decider Flash V1.3"]);
+  assert.match(result.answer, /Request type:\*\* Comparison/);
+  assert.match(result.answer, /Best next step:\*\* Compare options/);
+  assert.match(result.answer, /Urgency:\*\* Medium/);
+  assert.equal(requestUrl, "https://openrouter.ai/api/v1/decisions");
+  assert.equal(requestHeaders?.get("authorization"), "Bearer test-openrouter-key");
+  assert.equal(requestBody?.model, "perplexity/pplx-decider-flash-v1.3");
+  assert.equal(requestBody?.state.currentRequest, "Should we choose A or B?");
+  assert.equal(requestBody?.state.history[0].content, "We are evaluating two options.");
+  assert.equal(requestBody?.questions.request_type.type, "choice");
+  assert.equal(requestBody?.questions.best_next_step.type, "choice");
+  assert.equal(requestBody?.questions.urgency.type, "score");
+});
+
 test("returns a setup error when the Puter token is missing", async () => {
   await assert.rejects(
     generateChatReply(
-      { projectId: "project-one", prompt: "Hello" },
+      { projectId: "project-one", prompt: "Hello", mode: "further" },
       { env: {} },
     ),
     (error: unknown) =>
@@ -252,6 +301,19 @@ test("requires an OpenRouter API key for Muse Ember mode", async () => {
   await assert.rejects(
     generateChatReply(
       { projectId: "project-one", prompt: "Hello", mode: "muse" },
+      { env: {} },
+    ),
+    (error: unknown) =>
+      error instanceof ChatServiceError &&
+      error.statusCode === 503 &&
+      error.message.includes("OPENROUTER_API_KEY"),
+  );
+});
+
+test("requires an OpenRouter API key for Perplexity Decider mode", async () => {
+  await assert.rejects(
+    generateChatReply(
+      { projectId: "project-one", prompt: "Hello", mode: "decider" },
       { env: {} },
     ),
     (error: unknown) =>

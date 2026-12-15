@@ -19,8 +19,11 @@ export default function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [enterToSend, setEnterToSend] = useState(true);
   const [showSuggestions, setShowSuggestions] = useState(true);
-  const [modelMode, setModelMode] = useState<ModelMode>("further");
+  const [modelMode, setModelMode] = useState<ModelMode>("decider");
   const [pendingByProject, setPendingByProject] = useState<Record<string, boolean>>({});
+  const [runningModeByProject, setRunningModeByProject] = useState<
+    Record<string, ModelMode | undefined>
+  >({});
   const [errorsByProject, setErrorsByProject] = useState<Record<string, string>>({});
 
   const activeProject =
@@ -74,6 +77,10 @@ export default function App() {
       [projectId]: [...(current[projectId] ?? []), userMessage],
     }));
     setPendingByProject((current) => ({ ...current, [projectId]: true }));
+    setRunningModeByProject((current) => ({
+      ...current,
+      [projectId]: selectedModelMode,
+    }));
     setErrorsByProject((current) => ({ ...current, [projectId]: "" }));
 
     try {
@@ -128,6 +135,10 @@ export default function App() {
       setErrorsByProject((current) => ({ ...current, [projectId]: message }));
     } finally {
       setPendingByProject((current) => ({ ...current, [projectId]: false }));
+      setRunningModeByProject((current) => ({
+        ...current,
+        [projectId]: undefined,
+      }));
     }
   }
 
@@ -158,6 +169,7 @@ export default function App() {
         enterToSend={enterToSend}
         showSuggestions={showSuggestions}
         modelMode={modelMode}
+        runningModelMode={runningModeByProject[activeProject.id]}
         onModelModeChange={setModelMode}
         isSending={isSending}
         errorMessage={errorMessage}

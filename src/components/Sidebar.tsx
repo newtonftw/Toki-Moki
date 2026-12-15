@@ -319,19 +319,32 @@ function SidebarContent({
                     value={modelMode}
                     onChange={(event) => {
                       const value = event.target.value;
-                      if (value === "further" || value === "gemini" || value === "glm" || value === "muse") {
+                      if (value === "decider" || value === "further" || value === "gemini" || value === "glm" || value === "muse") {
                         onModelModeChange(value);
                       }
                     }}
                     className="mt-1.5 w-full rounded-xl border border-[#e8e2ee] bg-[#fdfcff] px-3 py-2 text-[12px] font-semibold text-[#40384b] outline-none focus:border-[#7955ad]"
                   >
+                    <option value="decider">Perplexity Decider Flash V1.3 · Decisions</option>
                     <option value="further">Further · Claude + Gemini</option>
                     <option value="gemini">Gemini only · Google API</option>
                     <option value="glm">GLM 5.3 Flash · Ollama Cloud</option>
                     <option value="muse">Muse Ember 1.1 · OpenRouter</option>
                   </select>
                 </label>
-                {modelMode === "gemini" ? (
+                {modelMode === "decider" ? (
+                  <>
+                    <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
+                      Perplexity Decider Flash V1.3 · OpenRouter
+                    </p>
+                    <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
+                      Default mode. Analyzes each request and returns its type,
+                      recommended next step, and urgency. This Decisions API
+                      model does not generate conversational answers. Set
+                      OPENROUTER_API_KEY in the server environment variables.
+                    </p>
+                  </>
+                ) : modelMode === "gemini" ? (
                   <>
                     <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
                       Gemini · Google API
