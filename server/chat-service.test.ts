@@ -440,12 +440,19 @@ test("routes each additional OpenRouter model to its configured model ID", async
       name: "GLM 5.3 · OpenRouter",
       expectsMaxTokens: true,
     },
+    {
+      mode: "toki-moki-sticky",
+      model: "liquid/lfm-3-1.7b",
+      name: "Toki Moki Sticky",
+      expectsMaxTokens: true,
+    },
   ] as const;
 
   for (const { mode, model, name, expectsMaxTokens } of cases) {
     let requestBody: {
       model: string;
       max_tokens?: number;
+      messages?: Array<{ role: string; content: string }>;
     } | undefined;
     const fetchImpl: typeof fetch = async (_input, init) => {
       requestBody = JSON.parse(String(init?.body)) as typeof requestBody;
@@ -466,6 +473,13 @@ test("routes each additional OpenRouter model to its configured model ID", async
     assert.equal(result.orchestrator, name);
     assert.equal(requestBody?.model, model);
     assert.equal(requestBody?.max_tokens !== undefined, expectsMaxTokens);
+    if (mode === "toki-moki-sticky") {
+      assert.match(requestBody?.messages?.[0].content ?? "", /In every reply/);
+      assert.match(
+        requestBody?.messages?.[0].content ?? "",
+        /A compact 1\.7B-parameter text model with a 300K-token context/,
+      );
+    }
   }
 });
 

@@ -10,7 +10,8 @@ export type ModelMode =
   | "gemma-26b"
   | "gemma-31b"
   | "toolcall-fast"
-  | "openrouter-glm";
+  | "openrouter-glm"
+  | "toki-moki-sticky";
 
 export const MODEL_OPTIONS: Record<
   ModelMode,
@@ -70,6 +71,11 @@ export const MODEL_OPTIONS: Record<
     label: "GLM 5.3",
     description:
       "Uses GLM 5.3 through the configured AI service.",
+  },
+  "toki-moki-sticky": {
+    label: "Toki Moki Sticky",
+    description:
+      "A compact 1.7B-parameter text model with a 300K-token context, post-trained for agents, tool calling, and structured outputs. It reasons before it answers.",
   },
 };
 
