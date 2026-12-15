@@ -7,48 +7,13 @@ import {
 } from "./chat-service.js";
 
 const configuredEnvironment = {
-  ANTHROPIC_API_KEY: "test-anthropic-key",
-  ANTHROPIC_MODEL: "test-claude-model",
-  OPENAI_API_KEY: "test-openai-key",
-  OPENAI_MODEL: "test-openai-model",
-  FURTHER_PROVIDER: "openai",
+  PUTER_AUTH_TOKEN: "test-puter-token",
+  PUTER_CLAUDE_MODEL: "claude-sonnet-5.5",
+  PUTER_GEMINI_MODEL: "google/gemini-3.8-flash",
 };
 
 test("runs both models and returns Further's synthesized response", async () => {
-  const calls: string[] = [];
-  const fakeFetch: typeof fetch = async (input, init) => {
-    const url = String(input);
-    calls.push(url.includes("anthropic.com") ? "anthropic" : "openai");
-    const requestBody = JSON.parse(String(init?.body)) as {
-      messages?: Array<{ content?: string }>;
-    };
-    const isSynthesis = requestBody.messages?.some((message) =>
-      message.content?.includes("Claude Fable 5.2 response:"),
-    );
-
-    if (url.includes("anthropic.com")) {
-      return new Response(
-        JSON.stringify({
-          content: [{ type: "text", text: "Claude's candidate answer" }],
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
-    }
-    return new Response(
-      JSON.stringify({
-        choices: [
-          {
-            message: {
-              content: isSynthesis
-                ? "Further's synthesized answer"
-                : "ChatGPT's candidate answer",
-            },
-          },
-        ],
-      }),
-      { status: 200, headers: { "content-type": "application/json" } },
-    );
-  };
+  const calls: Array<{ model: string; system: string }> = [];
 
   const request: ChatRequest = {
     projectId: "project-one",
@@ -57,27 +22,39 @@ test("runs both models and returns Further's synthesized response", async () => 
   };
   const result = await generateChatReply(request, {
     env: configuredEnvironment,
-    fetchImpl: fakeFetch,
+    puterChat: async ({ model, system }) => {
+      calls.push({ model, system });
+      if (system.includes("You are Claude Fable 5.2")) {
+        return "Claude's candidate answer";
+      }
+      if (system.includes("You are Gemini")) {
+        return "Gemini's candidate answer";
+      }
+      assert.ok(system.includes("You are Further"));
+      return "Further's synthesized answer";
+    },
   });
 
   assert.equal(result.answer, "Further's synthesized answer");
   assert.equal(result.orchestrator, "Further");
-  assert.deepEqual(result.contributors, ["Claude Fable 5.2", "ChatGPT Luma"]);
+  assert.deepEqual(result.contributors, ["Claude Fable 5.2", "Gemini"]);
   assert.equal(calls.length, 3);
-  assert.deepEqual(calls.slice(0, 2).sort(), ["anthropic", "openai"]);
-  assert.equal(calls[2], "openai");
+  assert.deepEqual(
+    calls.slice(0, 2).map(({ model }) => model).sort(),
+    ["claude-sonnet-5.5", "google/gemini-3.8-flash"],
+  );
+  assert.equal(calls[2].model, "google/gemini-3.8-flash");
 });
 
-test("returns a setup error when model credentials or IDs are missing", async () => {
+test("returns a setup error when the Puter token is missing", async () => {
   await assert.rejects(
     generateChatReply(
       { projectId: "project-one", prompt: "Hello" },
-      { env: {}, fetchImpl: fetch },
+      { env: {} },
     ),
     (error: unknown) =>
       error instanceof ChatServiceError &&
       error.statusCode === 503 &&
-      error.message.includes("ANTHROPIC_API_KEY") &&
-      error.message.includes("OPENAI_MODEL"),
+      error.message.includes("PUTER_AUTH_TOKEN"),
   );
 });

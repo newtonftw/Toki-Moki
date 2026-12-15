@@ -310,7 +310,7 @@ function SidebarContent({
                   Model settings
                 </h3>
                 <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
-                  Claude Fable 5.2 + ChatGPT Luma
+                  Claude Fable 5.2 + Gemini
                 </p>
                 <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
                   Hypervesion is not a model. Answers come from the models above;

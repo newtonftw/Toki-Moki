@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "concurrently -k -n api,web \"npm:dev:server\" \"npm:dev:client\"",
     "dev:client": "vite",
@@ -14,6 +17,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@heyputer/puter.js": "2.6.3",
     "@tailwindcss/vite": "^4.3.5",
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
@@ -25,7 +29,7 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.3",
-    "@types/node": "^22.15.0",
+    "@types/node": "^24.0.0",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",

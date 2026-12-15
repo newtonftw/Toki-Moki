@@ -21,7 +21,7 @@ const SUGGESTIONS = [
 
 const MODEL_GROUPS = [
   "Claude Fable 5.2",
-  "ChatGPT Luma",
+  "Gemini",
 ] as const;
 
 interface ChatViewProps {
@@ -224,7 +224,7 @@ export default function ChatView({
                       Further is coordinating both model groups
                     </p>
                     <p className="mt-1 text-[12px] text-[#8a8095]">
-                      Claude Fable 5.2 + ChatGPT Luma
+                      Claude Fable 5.2 + Gemini
                     </p>
                   </div>
                 </article>
