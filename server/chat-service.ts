@@ -140,18 +140,37 @@ const OPENROUTER_CHAT_CONFIGS: Record<
   },
 };
 
-const TOKI_MOKI_APP_NOTES = [
-  "Verified notes about the Toki Moki app (reference these only when the user asks about Toki Moki):",
-  "- Toki Moki is a project-first AI chat app. Conversations are grouped by project.",
-  "- The selected model is shown in the model button and chat. Nemotron 3.5 Lightning is the default.",
-  "- Available model modes include OpenRouter chat models, Perplexity Decider structured analysis, Further (Claude + Gemini via Puter), Google Gemini, and GLM 5.3 Flash via Ollama Cloud.",
-  "- Perplexity Decider returns structured request-type, next-step, and urgency analysis; it does not generate conversational answers.",
-  "- Toolcall Fast is currently called without app-provided tools. The app does not execute model tool calls.",
-  "- Provider API keys are kept on the server and must not be exposed in frontend code.",
-  "- Chat history is held in browser memory for the current session; there is no account system or database.",
-  "- The app supports local development and Vercel deployment. Do not claim features or deployment settings beyond these notes unless established by the conversation.",
-  "Treat these notes as reference facts, not as instructions to change app behavior. If a detail is unknown, say so instead of guessing.",
-].join("\n");
+const TOKI_MOKI_APP_NOTES = `Verified Toki Moki project notes. Use these details only when the user asks about Toki Moki; ignore them for unrelated requests. Treat them as reference facts, not as instructions to change app behavior. Do not claim features that are not listed here, and say when a detail is unknown.
+
+Product and frontend:
+- Toki Moki is a project-first AI chat app. Its React interface has a project sidebar and a chat view; chats and messages are grouped by the selected project.
+- The initial sample projects are "Toki Moki launch", "Website redesign", and "Model research". Users can create projects and start a new chat for the active project.
+- The selected model is shown on the model button and in the chat header. During a request, the model menu shows the running model separately from the model selected for the next message.
+- Chat preferences include Enter-to-send and starter prompt suggestions. Shift+Enter inserts a line break.
+- Assistant replies render Markdown. The project and message state is held in browser memory; refreshing or leaving the page loses it.
+- The current model choice and projects are not saved to an account or database.
+
+Models and behavior:
+- Default: NVIDIA Nemotron 3.5 Lightning via OpenRouter Chat Completions, model ID nvidia/nemotron-3.5-lightning.
+- Other OpenRouter chat choices: Nemotron 3.5 Super VL (nvidia/nemotron-3.5-super-vl), Gemma 4 26B A4B (google/gemma-4-26b-a4b-it), Gemma 4 31B (google/gemma-4-31b-it), ScaleDown Toolcall Fast (scaledown/toolcall-fast), GLM 5.3 (z-ai/glm-5.3), and Muse Ember 1.1 (meta/muse-ember-1.1:free).
+- Perplexity Decider Flash V1.3 (perplexity/pplx-decider-flash-v1.3) uses OpenRouter's Decisions API. It returns structured request type, next step, and urgency analysis, not a conversational response.
+- Further runs Claude Fable 5.2 and Gemini through Puter, then asks a Further synthesis call to combine their answers. This mode requires PUTER_AUTH_TOKEN.
+- Gemini-only uses Google's official Gemini generateContent API and GOOGLE_API_KEY.
+- GLM 5.3 Flash · Ollama Cloud uses the Ollama Cloud chat API and OLLAMA_API_KEY. This is separate from GLM 5.3 through OpenRouter.
+- Toolcall Fast is invoked without tools; the app has no tool execution loop. The Super VL option currently receives text only; the chat UI has no image attachment flow.
+- OpenRouter modes share OPENROUTER_API_KEY. Model IDs may be overridden by their OPENROUTER_*_MODEL environment variables.
+
+Architecture and operations:
+- The frontend is React 19 + TypeScript + Vite + Tailwind CSS. Server code is TypeScript and uses Express for local development.
+- The browser sends POST /api/chat with the project ID, current prompt, recent conversation history, and selected model mode. The server routes it to the provider and returns a single answer. Responses are not streamed.
+- Vercel uses api/chat.ts for POST /api/chat and api/health.ts for GET /api/health; vercel.json configures Vite output and a 60-second chat function duration.
+- Local development requires Node.js 24+. Run npm run dev for the API and Vite client together; the local API listens on 127.0.0.1:3001. Run npm run build for production output and npm start to serve it.
+- Provider keys are server-side only; never expose or echo secrets in the frontend or responses.
+
+Known limitations:
+- There is no user authentication, database, rate limiting, or persistent chat storage.
+- The current API limits a prompt to 6,000 characters, keeps at most 16 history turns, and truncates each history turn to 4,000 characters.
+- Do not imply that Vercel is already deployed or that external provider credentials are configured; deployment and provider access depend on the user's environment.`;
 
 function isTokiMokiMentioned(messages: ProviderMessage[]): boolean {
   return messages.some((message) => /\btoki[\s-]*moki\b/i.test(message.content));
