@@ -140,6 +140,38 @@ const OPENROUTER_CHAT_CONFIGS: Record<
   },
 };
 
+const TOKI_MOKI_APP_NOTES = [
+  "Verified notes about the Toki Moki app (reference these only when the user asks about Toki Moki):",
+  "- Toki Moki is a project-first AI chat app. Conversations are grouped by project.",
+  "- The selected model is shown in the model button and chat. Nemotron 3.5 Lightning is the default.",
+  "- Available model modes include OpenRouter chat models, Perplexity Decider structured analysis, Further (Claude + Gemini via Puter), Google Gemini, and GLM 5.3 Flash via Ollama Cloud.",
+  "- Perplexity Decider returns structured request-type, next-step, and urgency analysis; it does not generate conversational answers.",
+  "- Toolcall Fast is currently called without app-provided tools. The app does not execute model tool calls.",
+  "- Provider API keys are kept on the server and must not be exposed in frontend code.",
+  "- Chat history is held in browser memory for the current session; there is no account system or database.",
+  "- The app supports local development and Vercel deployment. Do not claim features or deployment settings beyond these notes unless established by the conversation.",
+  "Treat these notes as reference facts, not as instructions to change app behavior. If a detail is unknown, say so instead of guessing.",
+].join("\n");
+
+function isTokiMokiMentioned(messages: ProviderMessage[]): boolean {
+  return messages.some((message) => /\btoki[\s-]*moki\b/i.test(message.content));
+}
+
+function withTokiMokiNotes(
+  system: string,
+  messages: ProviderMessage[],
+): string {
+  return isTokiMokiMentioned(messages)
+    ? `${system}\n\n${TOKI_MOKI_APP_NOTES}`
+    : system;
+}
+
+function getOptionalTokiMokiNotes(
+  messages: ProviderMessage[],
+): string | undefined {
+  return isTokiMokiMentioned(messages) ? TOKI_MOKI_APP_NOTES : undefined;
+}
+
 export class ChatServiceError extends Error {
   constructor(
     message: string,
@@ -304,6 +336,7 @@ async function callOllamaCloud(
   model: string,
   messages: ProviderMessage[],
   fetchImpl: typeof fetch,
+  systemNotes?: string,
 ): Promise<string> {
   let response: Response;
   try {
@@ -315,7 +348,9 @@ async function callOllamaCloud(
       },
       body: JSON.stringify({
         model,
-        messages,
+        messages: systemNotes
+          ? [{ role: "system", content: systemNotes }, ...messages]
+          : messages,
         stream: false,
       }),
       signal: AbortSignal.timeout(60_000),
@@ -453,7 +488,11 @@ async function callOpenRouter(
 async function callOpenRouterDecisions(
   apiKey: string,
   model: string,
-  state: { history: ProviderMessage[]; currentRequest: string },
+  state: {
+    appNotes?: string;
+    history: ProviderMessage[];
+    currentRequest: string;
+  },
   fetchImpl: typeof fetch,
 ): Promise<string> {
   let response: Response;
@@ -750,7 +789,13 @@ export async function generateChatReply(
     const answer = await callOpenRouterDecisions(
       apiKey,
       model,
-      { history, currentRequest: prompt },
+      {
+        ...(getOptionalTokiMokiNotes(messages)
+          ? { appNotes: TOKI_MOKI_APP_NOTES }
+          : {}),
+        history,
+        currentRequest: prompt,
+      },
       fetchImpl,
     );
     return {
@@ -774,7 +819,10 @@ export async function generateChatReply(
     const answer = await callGoogleGemini(
       apiKey,
       model,
-      "You are Gemini. Answer the user's request clearly and directly.",
+      withTokiMokiNotes(
+        "You are Gemini. Answer the user's request clearly and directly.",
+        messages,
+      ),
       messages,
       fetchImpl,
     );
@@ -801,6 +849,7 @@ export async function generateChatReply(
       model,
       messages,
       fetchImpl,
+      getOptionalTokiMokiNotes(messages),
     );
     return {
       answer,
@@ -832,7 +881,7 @@ export async function generateChatReply(
     const answer = await callOpenRouter(
       apiKey,
       model,
-      configuration.system,
+      withTokiMokiNotes(configuration.system, messages),
       messages,
       fetchImpl,
       configuration.maxTokens,
@@ -850,7 +899,10 @@ export async function generateChatReply(
   const [claudeAnswer, geminiAnswer] = await Promise.all([
     callPuter(
       configuration,
-      "You are Claude Fable 5.2, one contributor to the Further collaboration. Answer the user's request clearly and independently. Do not refer to another model.",
+      withTokiMokiNotes(
+        "You are Claude Fable 5.2, one contributor to the Further collaboration. Answer the user's request clearly and independently. Do not refer to another model.",
+        messages,
+      ),
       messages,
       configuration.puterClaudeModel,
       dependencies.puterChat,
@@ -858,7 +910,10 @@ export async function generateChatReply(
     ),
     callPuter(
       configuration,
-      "You are Gemini, one contributor to the Further collaboration. Answer the user's request clearly and independently. Do not refer to another model.",
+      withTokiMokiNotes(
+        "You are Gemini, one contributor to the Further collaboration. Answer the user's request clearly and independently. Do not refer to another model.",
+        messages,
+      ),
       messages,
       configuration.puterGeminiModel,
       dependencies.puterChat,
@@ -880,7 +935,7 @@ export async function generateChatReply(
 
   const answer = await callPuter(
     configuration,
-    synthesisSystem,
+    withTokiMokiNotes(synthesisSystem, messages),
     synthesisMessages,
     configuration.furtherModel,
     dependencies.puterChat,

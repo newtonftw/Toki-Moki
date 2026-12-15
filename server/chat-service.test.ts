@@ -17,7 +17,7 @@ test("runs both models and returns Further's synthesized response", async () => 
 
   const request: ChatRequest = {
     projectId: "project-one",
-    prompt: "Help me plan the launch.",
+    prompt: "Help me plan the Toki Moki launch.",
     mode: "further",
     history: [{ role: "user", content: "We are building a chat app." }],
   };
@@ -45,6 +45,7 @@ test("runs both models and returns Further's synthesized response", async () => 
     ["anthropic/claude-sonnet-5-5", "google/gemini-3.8-flash"],
   );
   assert.equal(calls[2].model, "google/gemini-3.8-flash");
+  assert.ok(calls.every(({ system }) => system.includes("project-first AI chat app")));
 });
 
 test("sends Puter requests through its OpenAI-compatible API", async () => {
@@ -120,7 +121,7 @@ test("uses Google's Gemini API for Gemini-only mode", async () => {
   const result = await generateChatReply(
     {
       projectId: "project-one",
-      prompt: "Follow up",
+      prompt: "What is Toki Moki?",
       mode: "gemini",
       history: [
         { role: "user", content: "Earlier question" },
@@ -139,8 +140,8 @@ test("uses Google's Gemini API for Gemini-only mode", async () => {
   );
   assert.equal(requestHeaders?.get("x-goog-api-key"), "test-google-key");
   assert.equal(requestBody?.contents[1].role, "model");
-  assert.equal(requestBody?.contents[2].parts[0].text, "Follow up");
-  assert.ok(requestBody?.systemInstruction.parts[0].text.includes("You are Gemini"));
+  assert.equal(requestBody?.contents[2].parts[0].text, "What is Toki Moki?");
+  assert.match(requestBody?.systemInstruction.parts[0].text ?? "", /project-first AI chat app/);
 });
 
 test("uses Ollama Cloud for GLM 5.3 Flash mode", async () => {
@@ -162,7 +163,7 @@ test("uses Ollama Cloud for GLM 5.3 Flash mode", async () => {
   };
 
   const result = await generateChatReply(
-    { projectId: "project-one", prompt: "Hello", mode: "glm" },
+    { projectId: "project-one", prompt: "What is Toki Moki?", mode: "glm" },
     { env: { OLLAMA_API_KEY: "test-ollama-key" }, fetchImpl },
   );
 
@@ -173,6 +174,7 @@ test("uses Ollama Cloud for GLM 5.3 Flash mode", async () => {
   assert.equal(requestHeaders?.get("authorization"), "Bearer test-ollama-key");
   assert.equal(requestBody?.model, "glm-5.3-flash:cloud");
   assert.equal(requestBody?.stream, false);
+  assert.match(requestBody?.messages[0].content ?? "", /project-first AI chat app/);
 });
 
 test("uses OpenRouter for Muse Ember 1.1 mode", async () => {
@@ -208,6 +210,7 @@ test("uses OpenRouter for Muse Ember 1.1 mode", async () => {
   assert.equal(requestBody?.model, "meta/muse-ember-1.1:free");
   assert.equal(requestBody?.stream, false);
   assert.equal(requestBody?.messages[0].role, "system");
+  assert.doesNotMatch(requestBody?.messages[0].content ?? "", /Verified notes about Toki Moki/);
 });
 
 test("defaults to OpenRouter Nemotron 3.5 Lightning", async () => {
@@ -235,7 +238,7 @@ test("defaults to OpenRouter Nemotron 3.5 Lightning", async () => {
   const result = await generateChatReply(
     {
       projectId: "project-one",
-      prompt: "Hello",
+      prompt: "What is Toki Moki?",
       history: [{ role: "user", content: "Earlier message" }],
     },
     { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
@@ -250,7 +253,8 @@ test("defaults to OpenRouter Nemotron 3.5 Lightning", async () => {
   assert.equal(requestBody?.stream, false);
   assert.equal(requestBody?.messages[0].role, "system");
   assert.equal(requestBody?.messages[1].content, "Earlier message");
-  assert.equal(requestBody?.messages[2].content, "Hello");
+  assert.equal(requestBody?.messages[2].content, "What is Toki Moki?");
+  assert.match(requestBody?.messages[0].content ?? "", /project-first AI chat app/);
 });
 
 test("uses Perplexity Decider through OpenRouter Decisions when selected", async () => {
