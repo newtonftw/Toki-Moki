@@ -9,13 +9,13 @@ export interface ChatRequest {
   projectId: string;
   prompt: string;
   history?: ChatTurn[];
-  mode?: "further" | "gemini";
+  mode?: "further" | "gemini" | "qwen4";
 }
 
 export interface ChatResponse {
   answer: string;
   projectId: string;
-  orchestrator: "Further" | "Gemini";
+  orchestrator: "Further" | "Gemini" | "Qwen4";
   contributors: string[];
 }
 
@@ -100,7 +100,7 @@ function normalizeHistory(history: ChatTurn[] | undefined): ProviderMessage[] {
     .filter((turn) => turn.content.length > 0);
 }
 
-function getPuterError(payload: unknown): string | undefined {
+function getProviderError(payload: unknown): string | undefined {
   if (typeof payload !== "object" || payload === null || !("error" in payload)) {
     return undefined;
   }
@@ -161,7 +161,7 @@ async function callGoogleGemini(
   }
 
   if (!response.ok) {
-    const detail = getPuterError(payload);
+    const detail = getProviderError(payload);
     const safeDetail = (detail || `HTTP ${response.status}`)
       .split(apiKey)
       .join("[redacted]")
@@ -201,6 +201,76 @@ async function callGoogleGemini(
     : "";
   if (!answer) {
     throw new ChatServiceError("Google Gemini returned no text response.", 502);
+  }
+  return answer;
+}
+
+async function callOllamaCloud(
+  apiKey: string,
+  model: string,
+  messages: ProviderMessage[],
+  fetchImpl: typeof fetch,
+): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetchImpl("https://ollama.com/api/chat", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "Network error";
+    console.error(
+      `Ollama Cloud request failed for model ${model}: ${detail
+        .split(apiKey)
+        .join("[redacted]")
+        .slice(0, 500)}`,
+    );
+    throw new ChatServiceError(
+      `Ollama Cloud request failed. Check OLLAMA_API_KEY and the configured model (${model}).`,
+      502,
+    );
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new ChatServiceError("Ollama Cloud returned an invalid response.", 502);
+  }
+
+  if (!response.ok) {
+    const detail = getProviderError(payload);
+    const safeDetail = (detail || `HTTP ${response.status}`)
+      .split(apiKey)
+      .join("[redacted]")
+      .slice(0, 500);
+    console.error(`Ollama Cloud request failed for model ${model}: ${safeDetail}`);
+    throw new ChatServiceError(
+      `Ollama Cloud request failed (${response.status}). Check the Ollama API key and model access.`,
+      502,
+    );
+  }
+
+  const message =
+    typeof payload === "object" && payload !== null && "message" in payload
+      ? payload.message
+      : undefined;
+  const content =
+    typeof message === "object" && message !== null && "content" in message
+      ? message.content
+      : undefined;
+  const answer = typeof content === "string" ? content.trim() : "";
+  if (!answer) {
+    throw new ChatServiceError("Ollama Cloud returned no text response.", 502);
   }
   return answer;
 }
@@ -251,7 +321,7 @@ async function callPuter(
     }
 
     if (!response.ok) {
-      const detail = getPuterError(payload);
+      const detail = getProviderError(payload);
       throw new Error(
         `Puter returned HTTP ${response.status}${detail ? `: ${detail}` : "."}`,
       );
@@ -305,7 +375,7 @@ export async function generateChatReply(
   }
 
   const mode = input.mode ?? "further";
-  if (mode !== "further" && mode !== "gemini") {
+  if (mode !== "further" && mode !== "gemini" && mode !== "qwen4") {
     throw new ChatServiceError("The selected model mode is not supported.", 400);
   }
 
@@ -336,6 +406,30 @@ export async function generateChatReply(
       projectId,
       orchestrator: "Gemini",
       contributors: ["Gemini"],
+    };
+  }
+
+  if (mode === "qwen4") {
+    const apiKey = env.OLLAMA_API_KEY?.trim();
+    if (!apiKey) {
+      throw new ChatServiceError(
+        "Configure OLLAMA_API_KEY in the server environment to use Qwen4.",
+        503,
+      );
+    }
+
+    const model = env.OLLAMA_QWEN_MODEL?.trim() || "qwen4";
+    const answer = await callOllamaCloud(
+      apiKey,
+      model,
+      messages,
+      fetchImpl,
+    );
+    return {
+      answer,
+      projectId,
+      orchestrator: "Qwen4",
+      contributors: ["Qwen4"],
     };
   }
 

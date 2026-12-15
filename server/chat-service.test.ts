@@ -142,6 +142,38 @@ test("uses Google's Gemini API for Gemini-only mode", async () => {
   assert.ok(requestBody?.systemInstruction.parts[0].text.includes("You are Gemini"));
 });
 
+test("uses Ollama Cloud for Qwen4 mode", async () => {
+  let requestUrl = "";
+  let requestHeaders: Headers | undefined;
+  let requestBody: {
+    model: string;
+    stream: boolean;
+    messages: Array<{ role: string; content: string }>;
+  } | undefined;
+  const fetchImpl: typeof fetch = async (input, init) => {
+    requestUrl = String(input);
+    requestHeaders = new Headers(init?.headers);
+    requestBody = JSON.parse(String(init?.body)) as typeof requestBody;
+    return new Response(
+      JSON.stringify({ message: { content: "Qwen4 answer" } }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  };
+
+  const result = await generateChatReply(
+    { projectId: "project-one", prompt: "Hello", mode: "qwen4" },
+    { env: { OLLAMA_API_KEY: "test-ollama-key" }, fetchImpl },
+  );
+
+  assert.equal(result.answer, "Qwen4 answer");
+  assert.equal(result.orchestrator, "Qwen4");
+  assert.deepEqual(result.contributors, ["Qwen4"]);
+  assert.equal(requestUrl, "https://ollama.com/api/chat");
+  assert.equal(requestHeaders?.get("authorization"), "Bearer test-ollama-key");
+  assert.equal(requestBody?.model, "qwen4");
+  assert.equal(requestBody?.stream, false);
+});
+
 test("returns a setup error when the Puter token is missing", async () => {
   await assert.rejects(
     generateChatReply(
@@ -165,5 +197,18 @@ test("requires a Google API key for Gemini-only mode", async () => {
       error instanceof ChatServiceError &&
       error.statusCode === 503 &&
       error.message.includes("GOOGLE_API_KEY"),
+  );
+});
+
+test("requires an Ollama API key for Qwen4 mode", async () => {
+  await assert.rejects(
+    generateChatReply(
+      { projectId: "project-one", prompt: "Hello", mode: "qwen4" },
+      { env: {} },
+    ),
+    (error: unknown) =>
+      error instanceof ChatServiceError &&
+      error.statusCode === 503 &&
+      error.message.includes("OLLAMA_API_KEY"),
   );
 });

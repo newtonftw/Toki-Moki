@@ -319,7 +319,7 @@ function SidebarContent({
                     value={modelMode}
                     onChange={(event) => {
                       const value = event.target.value;
-                      if (value === "further" || value === "gemini") {
+                      if (value === "further" || value === "gemini" || value === "qwen4") {
                         onModelModeChange(value);
                       }
                     }}
@@ -327,6 +327,7 @@ function SidebarContent({
                   >
                     <option value="further">Further · Claude + Gemini</option>
                     <option value="gemini">Gemini only · Google API</option>
+                    <option value="qwen4">Qwen4 · Ollama Cloud</option>
                   </select>
                 </label>
                 {modelMode === "gemini" ? (
@@ -337,6 +338,16 @@ function SidebarContent({
                     <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
                       Uses Gemini directly through Google&apos;s official API. Set
                       GOOGLE_API_KEY in Vercel&apos;s server environment variables.
+                    </p>
+                  </>
+                ) : modelMode === "qwen4" ? (
+                  <>
+                    <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
+                      Qwen4 · Ollama Cloud
+                    </p>
+                    <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
+                      Uses Qwen4 through Ollama Cloud. Set OLLAMA_API_KEY in the
+                      server environment variables.
                     </p>
                   </>
                 ) : (
