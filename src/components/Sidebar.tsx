@@ -319,7 +319,7 @@ function SidebarContent({
                     value={modelMode}
                     onChange={(event) => {
                       const value = event.target.value;
-                      if (value === "further" || value === "gemini" || value === "glm") {
+                      if (value === "further" || value === "gemini" || value === "glm" || value === "muse") {
                         onModelModeChange(value);
                       }
                     }}
@@ -328,6 +328,7 @@ function SidebarContent({
                     <option value="further">Further · Claude + Gemini</option>
                     <option value="gemini">Gemini only · Google API</option>
                     <option value="glm">GLM 5.3 Flash · Ollama Cloud</option>
+                    <option value="muse">Muse Ember 1.1 · OpenRouter</option>
                   </select>
                 </label>
                 {modelMode === "gemini" ? (
@@ -348,6 +349,16 @@ function SidebarContent({
                     <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
                       Uses GLM 5.3 Flash through Ollama Cloud. Set OLLAMA_API_KEY
                       in the server environment variables.
+                    </p>
+                  </>
+                ) : modelMode === "muse" ? (
+                  <>
+                    <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
+                      Muse Ember 1.1 · OpenRouter
+                    </p>
+                    <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
+                      Uses Muse Ember 1.1 through OpenRouter. Set
+                      OPENROUTER_API_KEY in the server environment variables.
                     </p>
                   </>
                 ) : (

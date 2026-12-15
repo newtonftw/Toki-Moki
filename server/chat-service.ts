@@ -9,13 +9,13 @@ export interface ChatRequest {
   projectId: string;
   prompt: string;
   history?: ChatTurn[];
-  mode?: "further" | "gemini" | "glm";
+  mode?: "further" | "gemini" | "glm" | "muse";
 }
 
 export interface ChatResponse {
   answer: string;
   projectId: string;
-  orchestrator: "Further" | "Gemini" | "GLM 5.3 Flash";
+  orchestrator: "Further" | "Gemini" | "GLM 5.3 Flash" | "Muse Ember 1.1";
   contributors: string[];
 }
 
@@ -275,6 +275,86 @@ async function callOllamaCloud(
   return answer;
 }
 
+async function callOpenRouter(
+  apiKey: string,
+  model: string,
+  system: string,
+  messages: ProviderMessage[],
+  fetchImpl: typeof fetch,
+): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetchImpl(
+      "https://openrouter.ai/api/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${apiKey}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "system", content: system }, ...messages],
+          stream: false,
+          max_tokens: 1200,
+        }),
+        signal: AbortSignal.timeout(60_000),
+      },
+    );
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "Network error";
+    console.error(
+      `OpenRouter request failed for model ${model}: ${detail
+        .split(apiKey)
+        .join("[redacted]")
+        .slice(0, 500)}`,
+    );
+    throw new ChatServiceError(
+      `OpenRouter request failed. Check OPENROUTER_API_KEY and the configured model (${model}).`,
+      502,
+    );
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new ChatServiceError("OpenRouter returned an invalid response.", 502);
+  }
+
+  if (!response.ok) {
+    const detail = getProviderError(payload);
+    const safeDetail = (detail || `HTTP ${response.status}`)
+      .split(apiKey)
+      .join("[redacted]")
+      .slice(0, 500);
+    console.error(`OpenRouter request failed for model ${model}: ${safeDetail}`);
+    throw new ChatServiceError(
+      `OpenRouter request failed (${response.status}). Check the API key, credits, and model access.`,
+      502,
+    );
+  }
+
+  const choices =
+    typeof payload === "object" && payload !== null && "choices" in payload
+      ? payload.choices
+      : undefined;
+  const firstChoice = Array.isArray(choices) ? choices[0] : undefined;
+  const message =
+    typeof firstChoice === "object" && firstChoice !== null && "message" in firstChoice
+      ? firstChoice.message
+      : undefined;
+  const content =
+    typeof message === "object" && message !== null && "content" in message
+      ? message.content
+      : undefined;
+  const answer = typeof content === "string" ? content.trim() : "";
+  if (!answer) {
+    throw new ChatServiceError("OpenRouter returned no text response.", 502);
+  }
+  return answer;
+}
+
 async function callPuter(
   configuration: ModelConfiguration,
   system: string,
@@ -375,7 +455,7 @@ export async function generateChatReply(
   }
 
   const mode = input.mode ?? "further";
-  if (mode !== "further" && mode !== "gemini" && mode !== "glm") {
+  if (mode !== "further" && mode !== "gemini" && mode !== "glm" && mode !== "muse") {
     throw new ChatServiceError("The selected model mode is not supported.", 400);
   }
 
@@ -430,6 +510,31 @@ export async function generateChatReply(
       projectId,
       orchestrator: "GLM 5.3 Flash",
       contributors: ["GLM 5.3 Flash"],
+    };
+  }
+
+  if (mode === "muse") {
+    const apiKey = env.OPENROUTER_API_KEY?.trim();
+    if (!apiKey) {
+      throw new ChatServiceError(
+        "Configure OPENROUTER_API_KEY in the server environment to use Muse Ember 1.1.",
+        503,
+      );
+    }
+
+    const model = env.OPENROUTER_MUSE_MODEL?.trim() || "meta/muse-ember-1.1";
+    const answer = await callOpenRouter(
+      apiKey,
+      model,
+      "You are Muse Ember 1.1. Answer the user's request clearly and directly.",
+      messages,
+      fetchImpl,
+    );
+    return {
+      answer,
+      projectId,
+      orchestrator: "Muse Ember 1.1",
+      contributors: ["Muse Ember 1.1"],
     };
   }
 
