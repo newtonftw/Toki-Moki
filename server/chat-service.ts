@@ -159,6 +159,13 @@ async function callPuter(
     return answer;
   } catch (error) {
     if (error instanceof ChatServiceError) throw error;
+    const detail =
+      error instanceof Error ? error.message : "Unknown Puter SDK error";
+    const safeDetail = detail
+      .split(configuration.puterAuthToken)
+      .join("[redacted]")
+      .slice(0, 500);
+    console.error(`Puter request failed for model ${model}: ${safeDetail}`);
     throw new ChatServiceError(
       `Puter request failed. Check PUTER_AUTH_TOKEN and the configured model (${model}).`,
       502,
