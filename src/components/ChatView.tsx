@@ -50,8 +50,8 @@ function MessageBubble({ message }: { message: ChatMessage }) {
             ? "You"
             : message.assistantMode === "gemini"
               ? "Gemini"
-              : message.assistantMode === "qwen4"
-                ? "Qwen4"
+              : message.assistantMode === "glm"
+                ? "GLM 5.3 Flash"
               : "Further · Combined response"}
         </p>
         <div
@@ -87,14 +87,14 @@ export default function ChatView({
   const modelGroups =
     modelMode === "gemini"
       ? ["Gemini"]
-      : modelMode === "qwen4"
-        ? ["Qwen4"]
+      : modelMode === "glm"
+        ? ["GLM 5.3 Flash"]
         : ["Claude Fable 5.2", "Gemini"];
   const selectedModelLabel =
     modelMode === "gemini"
       ? "Gemini · Google API"
-      : modelMode === "qwen4"
-        ? "Qwen4 · Ollama Cloud"
+      : modelMode === "glm"
+        ? "GLM 5.3 Flash · Ollama Cloud"
         : "Claude Fable 5.2 + Gemini · Further";
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -242,15 +242,15 @@ export default function ChatView({
                     <p className="text-[11px] font-bold text-[#7955ad]">
                       {modelMode === "gemini"
                         ? "Gemini is responding"
-                        : modelMode === "qwen4"
-                          ? "Qwen4 is responding"
+                        : modelMode === "glm"
+                          ? "GLM 5.3 Flash is responding"
                           : "Further is coordinating both model groups"}
                     </p>
                     <p className="mt-1 text-[12px] text-[#8a8095]">
                       {modelMode === "gemini"
                         ? "Gemini · Google API"
-                        : modelMode === "qwen4"
-                          ? "Qwen4 · Ollama Cloud"
+                        : modelMode === "glm"
+                          ? "GLM 5.3 Flash · Ollama Cloud"
                           : "Claude Fable 5.2 + Gemini"}
                     </p>
                   </div>
@@ -333,7 +333,7 @@ export default function ChatView({
                         value={modelMode}
                         onChange={(event) => {
                           const value = event.target.value;
-                          if (value === "further" || value === "gemini" || value === "qwen4") {
+                          if (value === "further" || value === "gemini" || value === "glm") {
                             onModelModeChange(value);
                           }
                         }}
@@ -341,7 +341,7 @@ export default function ChatView({
                       >
                         <option value="further">Further · Claude + Gemini</option>
                         <option value="gemini">Gemini only · Google API</option>
-                        <option value="qwen4">Qwen4 · Ollama Cloud</option>
+                        <option value="glm">GLM 5.3 Flash · Ollama Cloud</option>
                       </select>
                     </label>
                     <div className="flex flex-nowrap items-center gap-x-1.5 whitespace-nowrap px-2.5 py-2 text-[11px] font-semibold text-[#40384b]">
@@ -359,8 +359,8 @@ export default function ChatView({
                     <p className="px-2.5 py-1 text-[10px] leading-[16px] text-[#776d83]">
                       {modelMode === "gemini"
                         ? "Uses Gemini through Google's official API with a server-side Google API key."
-                        : modelMode === "qwen4"
-                          ? "Uses Qwen4 through Ollama Cloud with a server-side API key."
+                        : modelMode === "glm"
+                          ? "Uses GLM 5.3 Flash through Ollama Cloud with a server-side API key."
                           : "Hypervesion is not a model. Further connects Claude and Gemini so they can work together."}
                     </p>
                     {modelMode === "further" && (
@@ -395,8 +395,8 @@ export default function ChatView({
           <p className="mx-auto mt-2.5 max-w-[820px] text-center text-[10px] text-[#a198aa]">
             {modelMode === "gemini"
               ? "Gemini via Google API · Chats stay organized by project"
-              : modelMode === "qwen4"
-                ? "Qwen4 via Ollama Cloud · Chats stay organized by project"
+              : modelMode === "glm"
+                ? "GLM 5.3 Flash via Ollama Cloud · Chats stay organized by project"
                 : "Further coordinates both model groups · Chats stay organized by project"}
           </p>
         </div>

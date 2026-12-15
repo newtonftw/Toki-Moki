@@ -9,13 +9,13 @@ export interface ChatRequest {
   projectId: string;
   prompt: string;
   history?: ChatTurn[];
-  mode?: "further" | "gemini" | "qwen4";
+  mode?: "further" | "gemini" | "glm";
 }
 
 export interface ChatResponse {
   answer: string;
   projectId: string;
-  orchestrator: "Further" | "Gemini" | "Qwen4";
+  orchestrator: "Further" | "Gemini" | "GLM 5.3 Flash";
   contributors: string[];
 }
 
@@ -375,7 +375,7 @@ export async function generateChatReply(
   }
 
   const mode = input.mode ?? "further";
-  if (mode !== "further" && mode !== "gemini" && mode !== "qwen4") {
+  if (mode !== "further" && mode !== "gemini" && mode !== "glm") {
     throw new ChatServiceError("The selected model mode is not supported.", 400);
   }
 
@@ -409,16 +409,16 @@ export async function generateChatReply(
     };
   }
 
-  if (mode === "qwen4") {
+  if (mode === "glm") {
     const apiKey = env.OLLAMA_API_KEY?.trim();
     if (!apiKey) {
       throw new ChatServiceError(
-        "Configure OLLAMA_API_KEY in the server environment to use Qwen4.",
+        "Configure OLLAMA_API_KEY in the server environment to use GLM 5.3 Flash.",
         503,
       );
     }
 
-    const model = env.OLLAMA_QWEN_MODEL?.trim() || "qwen4";
+    const model = env.OLLAMA_GLM_MODEL?.trim() || "glm-5.3-flash:cloud";
     const answer = await callOllamaCloud(
       apiKey,
       model,
@@ -428,8 +428,8 @@ export async function generateChatReply(
     return {
       answer,
       projectId,
-      orchestrator: "Qwen4",
-      contributors: ["Qwen4"],
+      orchestrator: "GLM 5.3 Flash",
+      contributors: ["GLM 5.3 Flash"],
     };
   }
 
