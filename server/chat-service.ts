@@ -128,7 +128,8 @@ const OPENROUTER_CHAT_CONFIGS: Record<
     modelEnv: "OPENROUTER_TOOLCALL_FAST_MODEL",
     model: "scaledown/toolcall-fast",
     name: "Toolcall Fast",
-    system: "You are ScaleDown Toolcall Fast. Answer the user's request clearly and directly.",
+    system:
+      "You are ScaleDown Toolcall Fast. Answer the user's request clearly and directly using the deliver_chat_answer function. Do not claim to have performed actions or accessed information that you have not.",
     maxTokens: null,
   },
   "openrouter-glm": {
@@ -156,7 +157,7 @@ Models and behavior:
 - Further runs Claude Fable 5.2 and Gemini through Puter, then asks a Further synthesis call to combine their answers. This mode requires PUTER_AUTH_TOKEN.
 - Gemini-only uses Google's official Gemini generateContent API and GOOGLE_API_KEY.
 - GLM 5.3 Flash · Ollama Cloud uses the Ollama Cloud chat API and OLLAMA_API_KEY. This is separate from GLM 5.3 through OpenRouter.
-- Toolcall Fast is invoked without tools; the app has no tool execution loop. The Super VL option currently receives text only; the chat UI has no image attachment flow.
+- Toolcall Fast receives a deliver_chat_answer function schema; the server returns its answer argument as chat text and does not execute external tools. The Super VL option currently receives text only; the chat UI has no image attachment flow.
 - OpenRouter modes share OPENROUTER_API_KEY. Model IDs may be overridden by their OPENROUTER_*_MODEL environment variables.
 
 Architecture and operations:
@@ -418,6 +419,82 @@ async function callOllamaCloud(
   return answer;
 }
 
+const TOOLCALL_ANSWER_TOOL = {
+  type: "function",
+  function: {
+    name: "deliver_chat_answer",
+    description:
+      "Return the final user-facing chat response in the answer field. This is a response format, not an external action.",
+    parameters: {
+      type: "object",
+      properties: {
+        answer: {
+          type: "string",
+          description: "A clear, helpful response to the user's message.",
+        },
+      },
+      required: ["answer"],
+      additionalProperties: false,
+    },
+  },
+} as const;
+
+function getToolCallAnswer(payload: unknown, toolName: string): string {
+  const choices =
+    typeof payload === "object" && payload !== null && "choices" in payload
+      ? payload.choices
+      : undefined;
+  const firstChoice = Array.isArray(choices) ? choices[0] : undefined;
+  const message =
+    typeof firstChoice === "object" &&
+    firstChoice !== null &&
+    "message" in firstChoice
+      ? firstChoice.message
+      : undefined;
+  const toolCalls =
+    typeof message === "object" && message !== null && "tool_calls" in message
+      ? message.tool_calls
+      : undefined;
+  if (!Array.isArray(toolCalls)) return "";
+
+  const toolCall = toolCalls.find((call) => {
+    if (typeof call !== "object" || call === null || !("function" in call)) {
+      return false;
+    }
+    const fn = call.function;
+    return (
+      typeof fn === "object" &&
+      fn !== null &&
+      "name" in fn &&
+      fn.name === toolName &&
+      "arguments" in fn &&
+      typeof fn.arguments === "string"
+    );
+  });
+  if (
+    typeof toolCall !== "object" ||
+    toolCall === null ||
+    !("function" in toolCall) ||
+    typeof toolCall.function !== "object" ||
+    toolCall.function === null ||
+    !("arguments" in toolCall.function) ||
+    typeof toolCall.function.arguments !== "string"
+  ) {
+    return "";
+  }
+
+  let args: unknown;
+  try {
+    args = JSON.parse(toolCall.function.arguments);
+  } catch {
+    return "";
+  }
+  if (typeof args !== "object" || args === null || !("answer" in args)) {
+    return "";
+  }
+  return typeof args.answer === "string" ? args.answer.trim() : "";
+}
+
 async function callOpenRouter(
   apiKey: string,
   model: string,
@@ -425,6 +502,7 @@ async function callOpenRouter(
   messages: ProviderMessage[],
   fetchImpl: typeof fetch,
   maxTokens: number | null,
+  tool?: typeof TOOLCALL_ANSWER_TOOL,
 ): Promise<string> {
   let response: Response;
   try {
@@ -441,6 +519,7 @@ async function callOpenRouter(
           messages: [{ role: "system", content: system }, ...messages],
           stream: false,
           ...(maxTokens === null ? {} : { max_tokens: maxTokens }),
+          ...(tool ? { tools: [tool], tool_choice: "required" } : {}),
         }),
         signal: AbortSignal.timeout(60_000),
       },
@@ -479,6 +558,7 @@ async function callOpenRouter(
     );
   }
 
+  const toolAnswer = tool ? getToolCallAnswer(payload, tool.function.name) : "";
   const choices =
     typeof payload === "object" && payload !== null && "choices" in payload
       ? payload.choices
@@ -492,9 +572,15 @@ async function callOpenRouter(
     typeof message === "object" && message !== null && "content" in message
       ? message.content
       : undefined;
-  const answer = typeof content === "string" ? content.trim() : "";
+  const answer =
+    toolAnswer || (typeof content === "string" ? content.trim() : "");
   if (!answer) {
-    throw new ChatServiceError("OpenRouter returned no text response.", 502);
+    throw new ChatServiceError(
+      tool
+        ? "OpenRouter returned no valid chat answer."
+        : "OpenRouter returned no text response.",
+      502,
+    );
   }
   return answer;
 }
@@ -899,6 +985,7 @@ export async function generateChatReply(
       messages,
       fetchImpl,
       configuration.maxTokens,
+      mode === "toolcall-fast" ? TOOLCALL_ANSWER_TOOL : undefined,
     );
     return {
       answer,

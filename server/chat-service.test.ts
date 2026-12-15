@@ -306,6 +306,78 @@ test("uses Perplexity Decider through OpenRouter Decisions when selected", async
   assert.equal(requestBody?.questions.urgency.type, "score");
 });
 
+test("turns Toolcall Fast's required answer tool call into chat text", async () => {
+  let requestUrl = "";
+  let requestHeaders: Headers | undefined;
+  let requestBody: {
+    model: string;
+    stream: boolean;
+    max_tokens?: number;
+    tool_choice?: string;
+    tools?: Array<{
+      type: string;
+      function: {
+        name: string;
+        parameters: {
+          required: string[];
+          properties: Record<string, { type: string }>;
+        };
+      };
+    }>;
+    messages: Array<{ role: string; content: string }>;
+  } | undefined;
+  const fetchImpl: typeof fetch = async (input, init) => {
+    requestUrl = String(input);
+    requestHeaders = new Headers(init?.headers);
+    requestBody = JSON.parse(String(init?.body)) as typeof requestBody;
+    return new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [
+                {
+                  type: "function",
+                  function: {
+                    name: "deliver_chat_answer",
+                    arguments: JSON.stringify({
+                      answer: "Toolcall Fast chat answer",
+                    }),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  };
+
+  const result = await generateChatReply(
+    { projectId: "project-one", prompt: "Hello", mode: "toolcall-fast" },
+    { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
+  );
+
+  assert.equal(result.answer, "Toolcall Fast chat answer");
+  assert.equal(result.orchestrator, "Toolcall Fast");
+  assert.equal(
+    requestUrl,
+    "https://openrouter.ai/api/v1/chat/completions",
+  );
+  assert.equal(requestHeaders?.get("authorization"), "Bearer test-openrouter-key");
+  assert.equal(requestBody?.model, "scaledown/toolcall-fast");
+  assert.equal(requestBody?.stream, false);
+  assert.equal(requestBody?.max_tokens, undefined);
+  assert.equal(requestBody?.tool_choice, "required");
+  assert.equal(requestBody?.tools?.[0].function.name, "deliver_chat_answer");
+  assert.deepEqual(requestBody?.tools?.[0].function.parameters.required, [
+    "answer",
+  ]);
+});
+
 test("routes each additional OpenRouter model to its configured model ID", async () => {
   const cases = [
     {
