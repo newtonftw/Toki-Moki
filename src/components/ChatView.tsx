@@ -54,7 +54,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
           YOU
         </div>
       ) : (
-        <TokiOrb size="sm" active />
+        <TokiOrb size="sm" />
       )}
       <div className={`max-w-[min(78%,680px)] ${isUser ? "text-right" : ""}`}>
         <p className={`mb-1.5 text-[11px] font-bold ${isUser ? "text-[#877d91]" : "text-[#7955ad]"}`}>
