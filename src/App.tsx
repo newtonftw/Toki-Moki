@@ -82,9 +82,7 @@ export default function App() {
       });
       if (!response.headers.get("content-type")?.includes("application/json")) {
         throw new Error(
-          response.ok
-            ? "The chat server returned an invalid response."
-            : "The chat server is unavailable. Restart it with npm run dev.",
+          `The chat service returned an unexpected response (HTTP ${response.status}). Check the deployment logs.`,
         );
       }
       const result = (await response.json()) as {
@@ -115,7 +113,7 @@ export default function App() {
     } catch (error) {
       const message =
         error instanceof TypeError
-          ? "Could not reach the chat server. Start it with npm run dev."
+          ? "Could not reach the chat service. Check the deployment status and logs."
           : error instanceof Error
             ? error.message
             : "The chat request could not be completed.";
