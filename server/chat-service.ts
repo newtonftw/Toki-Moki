@@ -147,8 +147,7 @@ Product and frontend:
 - The initial sample projects are "Toki Moki launch", "Website redesign", and "Model research". Users can create projects and start a new chat for the active project.
 - The selected model is shown on the model button and in the chat header. During a request, the model menu shows the running model separately from the model selected for the next message.
 - Chat preferences include Enter-to-send and starter prompt suggestions. Shift+Enter inserts a line break.
-- Assistant replies render Markdown. The project and message state is held in browser memory; refreshing or leaving the page loses it.
-- The current model choice and projects are not saved to an account or database.
+- Assistant replies render Markdown.
 
 Models and behavior:
 - Default: NVIDIA Nemotron 3.5 Lightning via OpenRouter Chat Completions, model ID nvidia/nemotron-3.5-lightning.
@@ -166,10 +165,6 @@ Architecture and operations:
 - Vercel uses api/chat.ts for POST /api/chat and api/health.ts for GET /api/health; vercel.json configures Vite output and a 60-second chat function duration.
 - Local development requires Node.js 24+. Run npm run dev for the API and Vite client together; the local API listens on 127.0.0.1:3001. Run npm run build for production output and npm start to serve it.
 - Provider keys are server-side only; never expose or echo secrets in the frontend or responses.
-
-Known limitations:
-- There is no user authentication, database, rate limiting, or persistent chat storage.
-- The current API limits a prompt to 6,000 characters, keeps at most 16 history turns, and truncates each history turn to 4,000 characters.
 - Do not imply that Vercel is already deployed or that external provider credentials are configured; deployment and provider access depend on the user's environment.`;
 
 function isTokiMokiMentioned(messages: ProviderMessage[]): boolean {

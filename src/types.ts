@@ -17,9 +17,9 @@ export const MODEL_OPTIONS: Record<
   { label: string; description: string }
 > = {
   decider: {
-    label: "Perplexity Decider Flash V1.3 · OpenRouter",
+    label: "Perplexity Decider Flash V1.3",
     description:
-      "Returns structured request type, best next step, and urgency analysis; it does not generate conversational answers. Set OPENROUTER_API_KEY on the server.",
+      "Returns structured request type, best next step, and urgency analysis; it does not generate conversational answers.",
   },
   further: {
     label: "Claude Fable 5.2 + Gemini · Further",
@@ -37,39 +37,39 @@ export const MODEL_OPTIONS: Record<
       "Uses GLM 5.3 Flash through Ollama Cloud. Set OLLAMA_API_KEY on the server.",
   },
   muse: {
-    label: "Muse Ember 1.1 · OpenRouter",
+    label: "Muse Ember 1.1",
     description:
-      "Uses Muse Ember 1.1 through OpenRouter. Set OPENROUTER_API_KEY on the server.",
+      "Uses Muse Ember 1.1 through the configured AI service.",
   },
   nemotron: {
-    label: "Nemotron 3.5 Lightning · OpenRouter",
+    label: "Nemotron 3.5 Lightning",
     description:
-      "Uses NVIDIA Nemotron 3.5 Lightning through OpenRouter Chat Completions. Set OPENROUTER_API_KEY on the server.",
+      "Uses NVIDIA Nemotron 3.5 Lightning through the configured AI service.",
   },
   "nemotron-super-vl": {
-    label: "Nemotron 3.5 Super VL · OpenRouter",
+    label: "Nemotron 3.5 Super VL",
     description:
-      "Uses NVIDIA Nemotron 3.5 Super VL through OpenRouter Chat Completions. Set OPENROUTER_API_KEY on the server.",
+      "Uses NVIDIA Nemotron 3.5 Super VL through the configured AI service.",
   },
   "gemma-26b": {
-    label: "Gemma 4 26B A4B · OpenRouter",
+    label: "Gemma 4 26B A4B",
     description:
-      "Uses Google Gemma 4 26B A4B through OpenRouter Chat Completions. Set OPENROUTER_API_KEY on the server.",
+      "Uses Google Gemma 4 26B A4B through the configured AI service.",
   },
   "gemma-31b": {
-    label: "Gemma 4 31B · OpenRouter",
+    label: "Gemma 4 31B",
     description:
-      "Uses Google Gemma 4 31B through OpenRouter Chat Completions. Set OPENROUTER_API_KEY on the server.",
+      "Uses Google Gemma 4 31B through the configured AI service.",
   },
   "toolcall-fast": {
     label: "Toolcall Fast · ScaleDown",
     description:
-      "Uses ScaleDown Toolcall Fast through OpenRouter. Set OPENROUTER_API_KEY on the server.",
+      "Uses ScaleDown Toolcall Fast through the configured AI service.",
   },
   "openrouter-glm": {
-    label: "GLM 5.3 · OpenRouter",
+    label: "GLM 5.3",
     description:
-      "Uses GLM 5.3 through OpenRouter Chat Completions. Set OPENROUTER_API_KEY on the server.",
+      "Uses GLM 5.3 through the configured AI service.",
   },
 };
 
