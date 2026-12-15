@@ -10,7 +10,12 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import type { ModelMode, Project } from "../types";
+import {
+  isModelMode,
+  MODEL_OPTIONS,
+  type ModelMode,
+  type Project,
+} from "../types";
 import TokiOrb from "./TokiOrb";
 
 const PROJECT_COLOR_CLASSES = {
@@ -319,82 +324,25 @@ function SidebarContent({
                     value={modelMode}
                     onChange={(event) => {
                       const value = event.target.value;
-                      if (value === "decider" || value === "further" || value === "gemini" || value === "glm" || value === "muse" || value === "nemotron") {
+                      if (isModelMode(value)) {
                         onModelModeChange(value);
                       }
                     }}
                     className="mt-1.5 w-full rounded-xl border border-[#e8e2ee] bg-[#fdfcff] px-3 py-2 text-[12px] font-semibold text-[#40384b] outline-none focus:border-[#7955ad]"
                   >
-                    <option value="decider">Perplexity Decider Flash V1.3 · Decisions</option>
-                    <option value="further">Further · Claude + Gemini</option>
-                    <option value="gemini">Gemini only · Google API</option>
-                    <option value="glm">GLM 5.3 Flash · Ollama Cloud</option>
-                    <option value="muse">Muse Ember 1.1 · OpenRouter</option>
-                    <option value="nemotron">Nemotron 3.5 Lightning · OpenRouter</option>
+                    {Object.entries(MODEL_OPTIONS).map(([value, option]) => (
+                      <option key={value} value={value}>{option.label}</option>
+                    ))}
                   </select>
                 </label>
-                {modelMode === "decider" ? (
+                <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
+                  {MODEL_OPTIONS[modelMode].label}
+                </p>
+                <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
+                  {MODEL_OPTIONS[modelMode].description}
+                </p>
+                {modelMode === "further" && (
                   <>
-                    <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
-                      Perplexity Decider Flash V1.3 · OpenRouter
-                    </p>
-                    <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
-                      Default mode. Analyzes each request and returns its type,
-                      recommended next step, and urgency. This Decisions API
-                      model does not generate conversational answers. Set
-                      OPENROUTER_API_KEY in the server environment variables.
-                    </p>
-                  </>
-                ) : modelMode === "nemotron" ? (
-                  <>
-                    <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
-                      Nemotron 3.5 Lightning · OpenRouter
-                    </p>
-                    <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
-                      Uses NVIDIA Nemotron 3.5 Lightning through OpenRouter&apos;s
-                      Chat Completions API. Set OPENROUTER_API_KEY in the server
-                      environment variables.
-                    </p>
-                  </>
-                ) : modelMode === "gemini" ? (
-                  <>
-                    <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
-                      Gemini · Google API
-                    </p>
-                    <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
-                      Uses Gemini directly through Google&apos;s official API. Set
-                      GOOGLE_API_KEY in Vercel&apos;s server environment variables.
-                    </p>
-                  </>
-                ) : modelMode === "glm" ? (
-                  <>
-                    <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
-                      GLM 5.3 Flash · Ollama Cloud
-                    </p>
-                    <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
-                      Uses GLM 5.3 Flash through Ollama Cloud. Set OLLAMA_API_KEY
-                      in the server environment variables.
-                    </p>
-                  </>
-                ) : modelMode === "muse" ? (
-                  <>
-                    <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
-                      Muse Ember 1.1 · OpenRouter
-                    </p>
-                    <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
-                      Uses Muse Ember 1.1 through OpenRouter. Set
-                      OPENROUTER_API_KEY in the server environment variables.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="mt-3 rounded-full bg-[#f5f1fa] px-3 py-2 text-center text-[12px] font-bold text-[#40384b]">
-                      Claude Fable 5.2 + Gemini
-                    </p>
-                    <p className="mt-3 text-[12px] leading-[18px] text-[#776d83]">
-                      Hypervesion is not a model. Further connects Claude and Gemini
-                      so they can work together.
-                    </p>
                     <p className="mt-3 flex items-center gap-2 text-[11px] font-semibold text-[#68419f]">
                       <Sparkles className="size-3.5" />
                       Managed by Toki Moki Further

@@ -9,7 +9,18 @@ export interface ChatRequest {
   projectId: string;
   prompt: string;
   history?: ChatTurn[];
-  mode?: "decider" | "further" | "gemini" | "glm" | "muse" | "nemotron";
+  mode?:
+    | "decider"
+    | "further"
+    | "gemini"
+    | "glm"
+    | "muse"
+    | "nemotron"
+    | "nemotron-super-vl"
+    | "gemma-26b"
+    | "gemma-31b"
+    | "toolcall-fast"
+    | "openrouter-glm";
 }
 
 export interface ChatResponse {
@@ -21,7 +32,12 @@ export interface ChatResponse {
     | "Gemini"
     | "GLM 5.3 Flash"
     | "Muse Ember 1.1"
-    | "Nemotron 3.5 Lightning";
+    | "Nemotron 3.5 Lightning"
+    | "Nemotron 3.5 Super VL"
+    | "Gemma 4 26B A4B"
+    | "Gemma 4 31B"
+    | "Toolcall Fast"
+    | "GLM 5.3 · OpenRouter";
   contributors: string[];
 }
 
@@ -51,6 +67,78 @@ interface ProviderMessage {
   role: ChatRole;
   content: string;
 }
+
+type OpenRouterChatMode =
+  | "muse"
+  | "nemotron"
+  | "nemotron-super-vl"
+  | "gemma-26b"
+  | "gemma-31b"
+  | "toolcall-fast"
+  | "openrouter-glm";
+
+const OPENROUTER_CHAT_CONFIGS: Record<
+  OpenRouterChatMode,
+  {
+    modelEnv: string;
+    model: string;
+    name: ChatResponse["orchestrator"];
+    system: string;
+    maxTokens: number | null;
+  }
+> = {
+  muse: {
+    modelEnv: "OPENROUTER_MUSE_MODEL",
+    model: "meta/muse-ember-1.1:free",
+    name: "Muse Ember 1.1",
+    system: "You are Muse Ember 1.1. Answer the user's request clearly and directly.",
+    maxTokens: 1200,
+  },
+  nemotron: {
+    modelEnv: "OPENROUTER_NEMOTRON_MODEL",
+    model: "nvidia/nemotron-3.5-lightning",
+    name: "Nemotron 3.5 Lightning",
+    system:
+      "You are NVIDIA Nemotron 3.5 Lightning. Answer the user's request clearly and directly.",
+    maxTokens: 1200,
+  },
+  "nemotron-super-vl": {
+    modelEnv: "OPENROUTER_NEMOTRON_SUPER_VL_MODEL",
+    model: "nvidia/nemotron-3.5-super-vl",
+    name: "Nemotron 3.5 Super VL",
+    system:
+      "You are NVIDIA Nemotron 3.5 Super VL. Answer the user's request clearly and directly.",
+    maxTokens: 1200,
+  },
+  "gemma-26b": {
+    modelEnv: "OPENROUTER_GEMMA_26B_MODEL",
+    model: "google/gemma-4-26b-a4b-it",
+    name: "Gemma 4 26B A4B",
+    system: "You are Google Gemma 4 26B A4B. Answer the user's request clearly and directly.",
+    maxTokens: 1200,
+  },
+  "gemma-31b": {
+    modelEnv: "OPENROUTER_GEMMA_31B_MODEL",
+    model: "google/gemma-4-31b-it",
+    name: "Gemma 4 31B",
+    system: "You are Google Gemma 4 31B. Answer the user's request clearly and directly.",
+    maxTokens: 1200,
+  },
+  "toolcall-fast": {
+    modelEnv: "OPENROUTER_TOOLCALL_FAST_MODEL",
+    model: "scaledown/toolcall-fast",
+    name: "Toolcall Fast",
+    system: "You are ScaleDown Toolcall Fast. Answer the user's request clearly and directly.",
+    maxTokens: null,
+  },
+  "openrouter-glm": {
+    modelEnv: "OPENROUTER_GLM_MODEL",
+    model: "z-ai/glm-5.3",
+    name: "GLM 5.3 · OpenRouter",
+    system: "You are GLM 5.3. Answer the user's request clearly and directly.",
+    maxTokens: 1200,
+  },
+};
 
 export class ChatServiceError extends Error {
   constructor(
@@ -287,6 +375,7 @@ async function callOpenRouter(
   system: string,
   messages: ProviderMessage[],
   fetchImpl: typeof fetch,
+  maxTokens: number | null,
 ): Promise<string> {
   let response: Response;
   try {
@@ -302,7 +391,7 @@ async function callOpenRouter(
           model,
           messages: [{ role: "system", content: system }, ...messages],
           stream: false,
-          max_tokens: 1200,
+          ...(maxTokens === null ? {} : { max_tokens: maxTokens }),
         }),
         signal: AbortSignal.timeout(60_000),
       },
@@ -624,14 +713,19 @@ export async function generateChatReply(
     );
   }
 
-  const mode = input.mode ?? "decider";
+  const mode = input.mode ?? "nemotron";
   if (
     mode !== "decider" &&
     mode !== "further" &&
     mode !== "gemini" &&
     mode !== "glm" &&
     mode !== "muse" &&
-    mode !== "nemotron"
+    mode !== "nemotron" &&
+    mode !== "nemotron-super-vl" &&
+    mode !== "gemma-26b" &&
+    mode !== "gemma-31b" &&
+    mode !== "toolcall-fast" &&
+    mode !== "openrouter-glm"
   ) {
     throw new ChatServiceError("The selected model mode is not supported.", 400);
   }
@@ -716,56 +810,38 @@ export async function generateChatReply(
     };
   }
 
-  if (mode === "muse") {
+  if (
+    mode === "muse" ||
+    mode === "nemotron" ||
+    mode === "nemotron-super-vl" ||
+    mode === "gemma-26b" ||
+    mode === "gemma-31b" ||
+    mode === "toolcall-fast" ||
+    mode === "openrouter-glm"
+  ) {
+    const configuration = OPENROUTER_CHAT_CONFIGS[mode];
     const apiKey = env.OPENROUTER_API_KEY?.trim();
     if (!apiKey) {
       throw new ChatServiceError(
-        "Configure OPENROUTER_API_KEY in the server environment to use Muse Ember 1.1.",
+        `Configure OPENROUTER_API_KEY in the server environment to use ${configuration.name}.`,
         503,
       );
     }
 
-    const model =
-      env.OPENROUTER_MUSE_MODEL?.trim() || "meta/muse-ember-1.1:free";
+    const model = env[configuration.modelEnv]?.trim() || configuration.model;
     const answer = await callOpenRouter(
       apiKey,
       model,
-      "You are Muse Ember 1.1. Answer the user's request clearly and directly.",
+      configuration.system,
       messages,
       fetchImpl,
+      configuration.maxTokens,
     );
     return {
       answer,
       projectId,
-      orchestrator: "Muse Ember 1.1",
-      contributors: ["Muse Ember 1.1"],
-    };
-  }
-
-  if (mode === "nemotron") {
-    const apiKey = env.OPENROUTER_API_KEY?.trim();
-    if (!apiKey) {
-      throw new ChatServiceError(
-        "Configure OPENROUTER_API_KEY in the server environment to use Nemotron 3.5 Lightning.",
-        503,
-      );
-    }
-
-    const model =
-      env.OPENROUTER_NEMOTRON_MODEL?.trim() ||
-      "nvidia/nemotron-3.5-lightning";
-    const answer = await callOpenRouter(
-      apiKey,
-      model,
-      "You are NVIDIA Nemotron 3.5 Lightning. Answer the user's request clearly and directly.",
-      messages,
-      fetchImpl,
-    );
-    return {
-      answer,
-      projectId,
-      orchestrator: "Nemotron 3.5 Lightning",
-      contributors: ["Nemotron 3.5 Lightning"],
+      orchestrator: configuration.name,
+      contributors: [configuration.name],
     };
   }
 

@@ -210,7 +210,7 @@ test("uses OpenRouter for Muse Ember 1.1 mode", async () => {
   assert.equal(requestBody?.messages[0].role, "system");
 });
 
-test("uses OpenRouter Chat Completions for Nemotron 3.5 Lightning mode", async () => {
+test("defaults to OpenRouter Nemotron 3.5 Lightning", async () => {
   let requestUrl = "";
   let requestHeaders: Headers | undefined;
   let requestBody: {
@@ -236,7 +236,6 @@ test("uses OpenRouter Chat Completions for Nemotron 3.5 Lightning mode", async (
     {
       projectId: "project-one",
       prompt: "Hello",
-      mode: "nemotron",
       history: [{ role: "user", content: "Earlier message" }],
     },
     { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
@@ -254,7 +253,7 @@ test("uses OpenRouter Chat Completions for Nemotron 3.5 Lightning mode", async (
   assert.equal(requestBody?.messages[2].content, "Hello");
 });
 
-test("uses Perplexity Decider as the default through OpenRouter Decisions", async () => {
+test("uses Perplexity Decider through OpenRouter Decisions when selected", async () => {
   let requestUrl = "";
   let requestHeaders: Headers | undefined;
   let requestBody: {
@@ -282,6 +281,7 @@ test("uses Perplexity Decider as the default through OpenRouter Decisions", asyn
     {
       projectId: "project-one",
       prompt: "Should we choose A or B?",
+      mode: "decider",
       history: [{ role: "user", content: "We are evaluating two options." }],
     },
     { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
@@ -300,6 +300,67 @@ test("uses Perplexity Decider as the default through OpenRouter Decisions", asyn
   assert.equal(requestBody?.questions.request_type.type, "choice");
   assert.equal(requestBody?.questions.best_next_step.type, "choice");
   assert.equal(requestBody?.questions.urgency.type, "score");
+});
+
+test("routes each additional OpenRouter model to its configured model ID", async () => {
+  const cases = [
+    {
+      mode: "nemotron-super-vl",
+      model: "nvidia/nemotron-3.5-super-vl",
+      name: "Nemotron 3.5 Super VL",
+      expectsMaxTokens: true,
+    },
+    {
+      mode: "gemma-26b",
+      model: "google/gemma-4-26b-a4b-it",
+      name: "Gemma 4 26B A4B",
+      expectsMaxTokens: true,
+    },
+    {
+      mode: "gemma-31b",
+      model: "google/gemma-4-31b-it",
+      name: "Gemma 4 31B",
+      expectsMaxTokens: true,
+    },
+    {
+      mode: "toolcall-fast",
+      model: "scaledown/toolcall-fast",
+      name: "Toolcall Fast",
+      expectsMaxTokens: false,
+    },
+    {
+      mode: "openrouter-glm",
+      model: "z-ai/glm-5.3",
+      name: "GLM 5.3 · OpenRouter",
+      expectsMaxTokens: true,
+    },
+  ] as const;
+
+  for (const { mode, model, name, expectsMaxTokens } of cases) {
+    let requestBody: {
+      model: string;
+      max_tokens?: number;
+    } | undefined;
+    const fetchImpl: typeof fetch = async (_input, init) => {
+      requestBody = JSON.parse(String(init?.body)) as typeof requestBody;
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { role: "assistant", content: `${name} answer` } }],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+
+    const result = await generateChatReply(
+      { projectId: "project-one", prompt: "Hello", mode },
+      { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
+    );
+
+    assert.equal(result.answer, `${name} answer`);
+    assert.equal(result.orchestrator, name);
+    assert.equal(requestBody?.model, model);
+    assert.equal(requestBody?.max_tokens !== undefined, expectsMaxTokens);
+  }
 });
 
 test("returns a setup error when the Puter token is missing", async () => {

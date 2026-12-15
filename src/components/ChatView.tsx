@@ -11,7 +11,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
-import type { ChatMessage, ModelMode, Project } from "../types";
+import {
+  isModelMode,
+  MODEL_OPTIONS,
+  type ChatMessage,
+  type ModelMode,
+  type Project,
+} from "../types";
 import TokiOrb from "./TokiOrb";
 
 const SUGGESTIONS = [
@@ -36,20 +42,7 @@ interface ChatViewProps {
 }
 
 function getModelName(mode: ModelMode): string {
-  switch (mode) {
-    case "decider":
-      return "Perplexity Decider Flash V1.3";
-    case "gemini":
-      return "Gemini · Google API";
-    case "glm":
-      return "GLM 5.3 Flash · Ollama Cloud";
-    case "muse":
-      return "Muse Ember 1.1 · OpenRouter";
-    case "nemotron":
-      return "Nemotron 3.5 Lightning · OpenRouter";
-    case "further":
-      return "Claude Fable 5.2 + Gemini · Further";
-  }
+  return MODEL_OPTIONS[mode].label;
 }
 
 function MessageBubble({ message }: { message: ChatMessage }) {
@@ -67,16 +60,8 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         <p className={`mb-1.5 text-[11px] font-bold ${isUser ? "text-[#877d91]" : "text-[#7955ad]"}`}>
           {isUser
             ? "You"
-            : message.assistantMode === "decider"
-              ? "Perplexity Decider Flash V1.3"
-              : message.assistantMode === "gemini"
-              ? "Gemini"
-              : message.assistantMode === "glm"
-                ? "GLM 5.3 Flash"
-                : message.assistantMode === "muse"
-                  ? "Muse Ember 1.1"
-                  : message.assistantMode === "nemotron"
-                    ? "Nemotron 3.5 Lightning"
+            : message.assistantMode
+              ? getModelName(message.assistantMode)
               : "Further · Combined response"}
         </p>
         <div
@@ -117,17 +102,9 @@ export default function ChatView({
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const modelGroups =
-    modelMode === "decider"
-      ? ["Perplexity Decider Flash V1.3"]
-      : modelMode === "gemini"
-      ? ["Gemini"]
-      : modelMode === "glm"
-        ? ["GLM 5.3 Flash"]
-        : modelMode === "muse"
-          ? ["Muse Ember 1.1"]
-          : modelMode === "nemotron"
-            ? ["Nemotron 3.5 Lightning"]
-          : ["Claude Fable 5.2", "Gemini"];
+    modelMode === "further"
+      ? ["Claude Fable 5.2", "Gemini"]
+      : [getModelName(modelMode).split(" · ")[0]];
   const selectedModelLabel = getModelName(modelMode);
   const activeMode = runningModelMode ?? modelMode;
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -276,15 +253,9 @@ export default function ChatView({
                     <p className="text-[11px] font-bold text-[#7955ad]">
                       {activeMode === "decider"
                         ? "Perplexity Decider is analyzing the request"
-                        : activeMode === "gemini"
-                        ? "Gemini is responding"
-                        : activeMode === "glm"
-                          ? "GLM 5.3 Flash is responding"
-                          : activeMode === "muse"
-                            ? "Muse Ember 1.1 is responding"
-                              : activeMode === "nemotron"
-                                ? "Nemotron 3.5 Lightning is responding"
-                            : "Further is coordinating both model groups"}
+                        : activeMode === "further"
+                          ? "Further is coordinating both model groups"
+                          : `${getModelName(activeMode).split(" · ")[0]} is responding`}
                     </p>
                     <p className="mt-1 text-[12px] text-[#8a8095]">
                       {getModelName(runningModelMode ?? modelMode)}
@@ -352,10 +323,12 @@ export default function ChatView({
                   aria-haspopup="listbox"
                   aria-expanded={modelPickerOpen}
                   onClick={() => setModelPickerOpen((open) => !open)}
-                  className="flex max-w-[190px] items-center gap-1.5 rounded-full bg-[#f5f1fa] px-2.5 py-1.5 text-[10px] font-bold text-[#68419f] transition hover:bg-[#eee7fb]"
+                  title={`Selected model: ${selectedModelLabel}`}
+                  aria-label={`Model settings. Selected: ${selectedModelLabel}`}
+                  className="flex max-w-[240px] items-center gap-1.5 rounded-full bg-[#f5f1fa] px-2.5 py-1.5 text-[10px] font-bold text-[#68419f] transition hover:bg-[#eee7fb]"
                 >
                   <Sparkles className="size-3 shrink-0" />
-                  <span className="truncate">Toki Moki Hypervesion</span>
+                  <span className="truncate">{selectedModelLabel}</span>
                   <ChevronDown className={`size-3 shrink-0 opacity-60 transition-transform ${modelPickerOpen ? "rotate-180" : ""}`} />
                 </button>
                 {modelPickerOpen && (
@@ -373,18 +346,15 @@ export default function ChatView({
                         value={modelMode}
                         onChange={(event) => {
                           const value = event.target.value;
-                          if (value === "decider" || value === "further" || value === "gemini" || value === "glm" || value === "muse" || value === "nemotron") {
+                          if (isModelMode(value)) {
                             onModelModeChange(value);
                           }
                         }}
                         className="mt-1.5 w-full rounded-lg border border-[#e8e2ee] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#40384b] outline-none focus:border-[#7955ad]"
                       >
-                        <option value="decider">Perplexity Decider Flash V1.3 · Decisions</option>
-                        <option value="further">Further · Claude + Gemini</option>
-                        <option value="gemini">Gemini only · Google API</option>
-                        <option value="glm">GLM 5.3 Flash · Ollama Cloud</option>
-                        <option value="muse">Muse Ember 1.1 · OpenRouter</option>
-                        <option value="nemotron">Nemotron 3.5 Lightning · OpenRouter</option>
+                        {Object.entries(MODEL_OPTIONS).map(([value, option]) => (
+                          <option key={value} value={value}>{option.label}</option>
+                        ))}
                       </select>
                     </label>
                     <div className="mx-2.5 rounded-lg bg-[#f5f1fa] px-2.5 py-2 text-[10px]">
@@ -413,17 +383,7 @@ export default function ChatView({
                       ))}
                     </div>
                     <p className="px-2.5 py-1 text-[10px] leading-[16px] text-[#776d83]">
-                      {modelMode === "decider"
-                        ? "Returns structured request type, best next step, and urgency analysis; it does not generate conversational answers."
-                        : modelMode === "gemini"
-                        ? "Uses Gemini through Google's official API with a server-side Google API key."
-                        : modelMode === "glm"
-                          ? "Uses GLM 5.3 Flash through Ollama Cloud with a server-side API key."
-                          : modelMode === "muse"
-                            ? "Uses Muse Ember 1.1 through OpenRouter with a server-side API key."
-                            : modelMode === "nemotron"
-                              ? "Uses NVIDIA Nemotron 3.5 Lightning through OpenRouter with a server-side API key."
-                            : "Hypervesion is not a model. Further connects Claude and Gemini so they can work together."}
+                      {MODEL_OPTIONS[modelMode].description}
                     </p>
                     {modelMode === "further" && (
                       <>
@@ -457,15 +417,9 @@ export default function ChatView({
           <p className="mx-auto mt-2.5 max-w-[820px] text-center text-[10px] text-[#a198aa]">
             {modelMode === "decider"
               ? "Perplexity Decider · Structured decision analysis"
-              : modelMode === "gemini"
-              ? "Gemini via Google API · Chats stay organized by project"
-              : modelMode === "glm"
-                ? "GLM 5.3 Flash via Ollama Cloud · Chats stay organized by project"
-                : modelMode === "muse"
-                  ? "Muse Ember 1.1 via OpenRouter · Chats stay organized by project"
-                  : modelMode === "nemotron"
-                    ? "Nemotron 3.5 Lightning via OpenRouter · Chats stay organized by project"
-                  : "Further coordinates both model groups · Chats stay organized by project"}
+              : modelMode === "further"
+                ? "Further coordinates both model groups · Chats stay organized by project"
+                : `${getModelName(modelMode)} · Chats stay organized by project`}
           </p>
         </div>
       </div>

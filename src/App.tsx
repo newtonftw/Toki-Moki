@@ -19,7 +19,7 @@ export default function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [enterToSend, setEnterToSend] = useState(true);
   const [showSuggestions, setShowSuggestions] = useState(true);
-  const [modelMode, setModelMode] = useState<ModelMode>("decider");
+  const [modelMode, setModelMode] = useState<ModelMode>("nemotron");
   const [pendingByProject, setPendingByProject] = useState<Record<string, boolean>>({});
   const [runningModeByProject, setRunningModeByProject] = useState<
     Record<string, ModelMode | undefined>
