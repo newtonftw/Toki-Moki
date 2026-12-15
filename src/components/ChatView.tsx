@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import ReactMarkdown from "react-markdown";
 import type { ChatMessage, ModelMode, Project } from "../types";
 import TokiOrb from "./TokiOrb";
 
@@ -63,7 +64,13 @@ function MessageBubble({ message }: { message: ChatMessage }) {
               : "rounded-tl-md border border-[#ebe6f1] bg-white text-[#40384b] shadow-[0_5px_16px_-12px_rgba(32,24,45,0.3)]"
           }`}
         >
-          <p className="whitespace-pre-wrap">{message.content}</p>
+          {isUser ? (
+            <p className="whitespace-pre-wrap">{message.content}</p>
+          ) : (
+            <div className="chat-markdown">
+              <ReactMarkdown>{message.content}</ReactMarkdown>
+            </div>
+          )}
         </div>
       </div>
     </article>

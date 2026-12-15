@@ -36,6 +36,58 @@
   font-family: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
+.chat-markdown > :first-child {
+  margin-top: 0;
+}
+
+.chat-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.chat-markdown p,
+.chat-markdown ul,
+.chat-markdown ol,
+.chat-markdown blockquote,
+.chat-markdown pre {
+  margin-block: 0.75em;
+}
+
+.chat-markdown ul,
+.chat-markdown ol {
+  padding-left: 1.5em;
+}
+
+.chat-markdown ul {
+  list-style: disc;
+}
+
+.chat-markdown ol {
+  list-style: decimal;
+}
+
+.chat-markdown a {
+  color: #68419f;
+  text-decoration: underline;
+}
+
+.chat-markdown pre {
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  background: #f5f1fa;
+  padding: 0.75rem;
+}
+
+.chat-markdown code {
+  border-radius: 0.25rem;
+  background: #f5f1fa;
+  padding: 0.1em 0.3em;
+}
+
+.chat-markdown pre code {
+  background: transparent;
+  padding: 0;
+}
+
 :root[data-live-bg] .site-nav-bg {
   background-color: var(--bg-nav-base, rgb(249 248 252 / 0.9));
   background-image: var(--bg-glow);
