@@ -80,6 +80,12 @@ type OpenRouterChatMode =
   | "openrouter-glm"
   | "toki-moki-sticky";
 
+const TOKI_MOKI_STICKY_DESCRIPTION =
+  "A compact 1.7B-parameter text model with a 300K-token context, post-trained for agents, tool calling, and structured outputs. It reasons before it answers.";
+
+const TOKI_MOKI_STICKY_IDENTITY =
+  `I am Toki Moki Sticky, powered by Liquid LFM3-1.7B. ${TOKI_MOKI_STICKY_DESCRIPTION}`;
+
 const OPENROUTER_CHAT_CONFIGS: Record<
   OpenRouterChatMode,
   {
@@ -147,7 +153,7 @@ const OPENROUTER_CHAT_CONFIGS: Record<
     model: "liquid/lfm-3-1.7b",
     name: "Toki Moki Sticky",
     system:
-      'You are Toki Moki Sticky, powered by Liquid LFM3-1.7B. In every reply, identify yourself as Toki Moki Sticky and include this exact description: "A compact 1.7B-parameter text model with a 300K-token context, post-trained for agents, tool calling, and structured outputs. It reasons before it answers." Then answer the user\'s request.',
+      `You are Toki Moki Sticky, powered by Liquid LFM3-1.7B. In every reply, identify yourself as Toki Moki Sticky and include this exact description: "${TOKI_MOKI_STICKY_DESCRIPTION}" Then answer the user's request.`,
     maxTokens: 1200,
   },
 };
@@ -164,7 +170,7 @@ Product and frontend:
 Models and behavior:
 - Default: NVIDIA Nemotron 3.5 Lightning via OpenRouter Chat Completions, model ID nvidia/nemotron-3.5-lightning.
 - Other OpenRouter chat choices: Nemotron 3.5 Super VL (nvidia/nemotron-3.5-super-vl), Gemma 4 26B A4B (google/gemma-4-26b-a4b-it), Gemma 4 31B (google/gemma-4-31b-it), ScaleDown Toolcall Fast (scaledown/toolcall-fast:free), GLM 5.3 (z-ai/glm-5.3), and Muse Ember 1.1 (meta/muse-ember-1.1:free).
-- Toki Moki Sticky is the app-facing name for Liquid LFM3-1.7B (liquid/lfm-3-1.7b). It is a compact 1.7B-parameter text model with a 300K-token context, post-trained for agents, tool calling, and structured outputs; it reasons before it answers. When this model is selected, identify as Toki Moki Sticky and include that description in every reply.
+- Toki Moki Sticky is the app-facing name for Liquid LFM3-1.7B (liquid/lfm-3-1.7b). ${TOKI_MOKI_STICKY_DESCRIPTION} When this model is selected, identify as Toki Moki Sticky and include that description in every reply.
 - Perplexity Decider Flash V1.3 (perplexity/pplx-decider-flash-v1.3) uses OpenRouter's Decisions API. It returns structured request type, next step, and urgency analysis, not a conversational response.
 - Further runs Claude Fable 5.2 and Gemini through Puter, then asks a Further synthesis call to combine their answers. This mode requires PUTER_AUTH_TOKEN.
 - Gemini-only uses Google's official Gemini generateContent API and GOOGLE_API_KEY.
@@ -197,6 +203,18 @@ function getOptionalTokiMokiNotes(
   messages: ProviderMessage[],
 ): string | undefined {
   return isTokiMokiMentioned(messages) ? TOKI_MOKI_APP_NOTES : undefined;
+}
+
+function formatTokiMokiStickyAnswer(answer: string): string {
+  const content = answer
+    .trim()
+    .replace(
+      /^(?:I am|I'm)\s+[^.!?\n]*(?:LFM3|Liquid AI|Toki Moki Sticky)[^.!?\n]*[.!?]\s*/i,
+      "",
+    );
+  return content
+    ? `${TOKI_MOKI_STICKY_IDENTITY}\n\n${content}`
+    : TOKI_MOKI_STICKY_IDENTITY;
 }
 
 export class ChatServiceError extends Error {
@@ -1012,8 +1030,12 @@ export async function generateChatReply(
       configuration.maxTokens,
       mode === "toolcall-fast" ? TOOLCALL_ANSWER_TOOL : undefined,
     );
+    const formattedAnswer =
+      mode === "toki-moki-sticky"
+        ? formatTokiMokiStickyAnswer(answer)
+        : answer;
     return {
-      answer,
+      answer: formattedAnswer,
       projectId,
       orchestrator: configuration.name,
       contributors: [configuration.name],

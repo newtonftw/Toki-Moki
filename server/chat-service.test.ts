@@ -458,7 +458,17 @@ test("routes each additional OpenRouter model to its configured model ID", async
       requestBody = JSON.parse(String(init?.body)) as typeof requestBody;
       return new Response(
         JSON.stringify({
-          choices: [{ message: { role: "assistant", content: `${name} answer` } }],
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content:
+                  mode === "toki-moki-sticky"
+                    ? "I am an LFM3 model, made by Liquid AI. Actual answer."
+                    : `${name} answer`,
+              },
+            },
+          ],
         }),
         { status: 200, headers: { "content-type": "application/json" } },
       );
@@ -469,7 +479,6 @@ test("routes each additional OpenRouter model to its configured model ID", async
       { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
     );
 
-    assert.equal(result.answer, `${name} answer`);
     assert.equal(result.orchestrator, name);
     assert.equal(requestBody?.model, model);
     assert.equal(requestBody?.max_tokens !== undefined, expectsMaxTokens);
@@ -479,6 +488,15 @@ test("routes each additional OpenRouter model to its configured model ID", async
         requestBody?.messages?.[0].content ?? "",
         /A compact 1\.7B-parameter text model with a 300K-token context/,
       );
+      assert.match(result.answer, /^I am Toki Moki Sticky, powered by Liquid LFM3-1\.7B\./);
+      assert.match(
+        result.answer,
+        /A compact 1\.7B-parameter text model with a 300K-token context, post-trained for agents, tool calling, and structured outputs\. It reasons before it answers\./,
+      );
+      assert.doesNotMatch(result.answer, /I am an LFM3 model, made by Liquid AI/);
+      assert.match(result.answer, /Actual answer\./);
+    } else {
+      assert.equal(result.answer, `${name} answer`);
     }
   }
 });
