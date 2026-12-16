@@ -1,7 +1,6 @@
 export type ProjectColor = "violet" | "blue" | "pink";
 export type ThemeMode = "light" | "dark";
 export type ModelMode =
-  | "decider"
   | "further"
   | "gemini"
   | "glm"
@@ -22,12 +21,6 @@ export const MODEL_OPTIONS: Record<
     color: { background: string; foreground: string; border: string };
   }
 > = {
-  decider: {
-    label: "Perplexity Decider Flash V1.3",
-    description:
-      "Returns structured request type, best next step, and urgency analysis; it does not generate conversational answers.",
-    color: { background: "#fff3df", foreground: "#9b6b16", border: "#f1dfbd" },
-  },
   further: {
     label: "Claude Fable 5.2 + Gemini · Further",
     description:

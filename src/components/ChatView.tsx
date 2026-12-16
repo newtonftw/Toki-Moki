@@ -289,11 +289,9 @@ export default function ChatView({
                       }}
                       className="inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold"
                     >
-                      {activeMode === "decider"
-                        ? "Perplexity Decider is analyzing the request"
-                        : activeMode === "further"
-                          ? "Further is coordinating both model groups"
-                          : `${getModelName(activeMode).split(" · ")[0]} is responding`}
+                      {activeMode === "further"
+                        ? "Further is coordinating both model groups"
+                        : `${getModelName(activeMode).split(" · ")[0]} is responding`}
                     </p>
                     <p className="mt-1 text-[12px] text-[#8a8095]">
                       {getModelName(runningModelMode ?? modelMode)}
@@ -347,9 +345,7 @@ export default function ChatView({
               rows={1}
               disabled={isSending}
               placeholder={
-                modelMode === "decider"
-                  ? "Describe the request you want analyzed..."
-                  : `Message about ${project.name}...`
+                `Message about ${project.name}...`
               }
               aria-label="Write a message"
               className="max-h-40 min-h-[48px] w-full resize-none bg-transparent px-3 py-3 text-[14px] leading-6 text-[#30283a] outline-none placeholder:text-[#a49bac]"
@@ -479,11 +475,9 @@ export default function ChatView({
             style={getModelColorStyle(modelMode)}
             className="mx-auto mt-2.5 w-fit max-w-full rounded-full border px-2.5 py-1 text-center text-[10px]"
           >
-            {modelMode === "decider"
-              ? "Perplexity Decider · Structured decision analysis"
-              : modelMode === "further"
-                ? "Further coordinates both model groups · Chats stay organized by project"
-                : `${getModelName(modelMode)} · Chats stay organized by project`}
+            {modelMode === "further"
+              ? "Further coordinates both model groups · Chats stay organized by project"
+              : `${getModelName(modelMode)} · Chats stay organized by project`}
           </p>
         </div>
       </div>
