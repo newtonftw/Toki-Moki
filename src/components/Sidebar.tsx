@@ -123,6 +123,9 @@ function SidebarContent({
             <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[1.4px] text-[#7955ad]">
               Your AI workspace
             </p>
+            <p className="mt-0.5 text-[9px] font-medium text-[#948a9f]">
+              By Indrajeet Kumar
+            </p>
           </div>
         </div>
         <button
