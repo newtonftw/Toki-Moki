@@ -115,7 +115,7 @@ function SidebarContent({
     <div className="flex h-full min-h-0 flex-col px-4 pb-4 pt-5">
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-3">
-          <TokiOrb size="sm" />
+          <TokiOrb size="sm" modelMode={modelMode} />
           <div>
             <p className="font-display text-[17px] font-extrabold leading-tight tracking-[-0.5px] text-[#20182d]">
               Toki Moki

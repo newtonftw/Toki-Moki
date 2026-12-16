@@ -1,8 +1,10 @@
 import { motion } from "motion/react";
+import { MODEL_OPTIONS, type ModelMode } from "../types";
 
 type TokiOrbProps = {
   size?: "sm" | "md" | "lg";
   active?: boolean;
+  modelMode?: ModelMode;
   className?: string;
 };
 
@@ -15,24 +17,30 @@ const SIZES = {
 /**
  * Toki Moki 3D Glass AI Orb — adapted directly from the portfolio's AskAboutWork orb.
  */
-export default function TokiOrb({ size = "md", active = false, className = "" }: TokiOrbProps) {
+export default function TokiOrb({
+  size = "md",
+  active = false,
+  modelMode = "nemotron",
+  className = "",
+}: TokiOrbProps) {
   const s = SIZES[size];
+  const { background, foreground } = MODEL_OPTIONS[modelMode].color;
 
   return (
     <div
       aria-hidden="true"
       className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/50 ${s.box} ${className}`}
       style={{
-        background: "radial-gradient(circle at 35% 30%, #c084fc 0%, #6d28d9 45%, #1e1b4b 100%)",
+        background: `radial-gradient(circle at 35% 30%, #ffffff 0%, ${background} 18%, ${foreground} 58%, #20182d 100%)`,
         boxShadow:
-          "0 8px 22px rgba(124, 58, 237, 0.36), 0 0 14px rgba(56, 189, 248, 0.25)",
+          `0 8px 22px ${foreground}66, 0 0 14px ${foreground}40`,
       }}
     >
       <div className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_25%,transparent_15%,rgba(3,4,12,0.75)_78%,#020208_100%)]" />
       <motion.div
         className="pointer-events-none absolute -inset-3 rounded-full opacity-65 blur-[6px]"
         style={{
-          background: "conic-gradient(from 0deg, #f472b6, #818cf8, #38bdf8, #c084fc, #f472b6)",
+          background: `conic-gradient(from 0deg, ${background}, ${foreground}, #ffffff, ${foreground}, ${background})`,
         }}
         animate={{ rotate: 360 }}
         transition={{ duration: 10, ease: "linear", repeat: Infinity }}
@@ -40,7 +48,7 @@ export default function TokiOrb({ size = "md", active = false, className = "" }:
       <motion.div
         className="pointer-events-none absolute -inset-2 rounded-full opacity-55 blur-[4px] mix-blend-screen"
         style={{
-          background: "conic-gradient(from 180deg, #22d3ee, #a855f7, #ec4899, #6366f1, #22d3ee)",
+          background: `conic-gradient(from 180deg, #ffffff, ${foreground}, ${background}, ${foreground}, #ffffff)`,
         }}
         animate={{ rotate: -360 }}
         transition={{ duration: 7, ease: "linear", repeat: Infinity }}
