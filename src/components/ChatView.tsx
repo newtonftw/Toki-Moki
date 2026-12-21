@@ -291,7 +291,9 @@ export default function ChatView({
                     >
                       {activeMode === "further"
                         ? "Further is coordinating both model groups"
-                        : `${getModelName(activeMode).split(" · ")[0]} is responding`}
+                        : activeMode === "model-trio"
+                          ? "Three models are answering in parallel"
+                          : `${getModelName(activeMode).split(" · ")[0]} is responding`}
                     </p>
                     <p className="mt-1 text-[12px] text-[#8a8095]">
                       {getModelName(runningModelMode ?? modelMode)}
@@ -477,7 +479,9 @@ export default function ChatView({
           >
             {modelMode === "further"
               ? "Further coordinates both model groups · Chats stay organized by project"
-              : `${getModelName(modelMode)} · Chats stay organized by project`}
+              : modelMode === "model-trio"
+                ? "Three models answer in parallel; Nemotron synthesizes their replies"
+                : `${getModelName(modelMode)} · Chats stay organized by project`}
           </p>
         </div>
       </div>

@@ -11,7 +11,8 @@ export type ModelMode =
   | "gemma-31b"
   | "toolcall-fast"
   | "openrouter-glm"
-  | "toki-moki-sticky";
+  | "toki-moki-sticky"
+  | "model-trio";
 
 export const MODEL_OPTIONS: Record<
   ModelMode,
@@ -86,6 +87,12 @@ export const MODEL_OPTIONS: Record<
     description:
       "A compact 1.7B-parameter text model with a 300K-token context, post-trained for agents, tool calling, and structured outputs. It reasons before it answers.",
     color: { background: "#fff5d9", foreground: "#9a7a26", border: "#f1e4b7" },
+  },
+  "model-trio": {
+    label: "Model Trio · Nemotron + Gemma + GLM",
+    description:
+      "Nemotron Super VL, Gemma 4 26B, and GLM 5.3 answer in parallel; Nemotron Super VL then synthesizes one final response. Requires OPENROUTER_API_KEY.",
+    color: { background: "#eeeaf8", foreground: "#65548d", border: "#ddd5ed" },
   },
 };
 

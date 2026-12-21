@@ -257,6 +257,93 @@ test("defaults to OpenRouter Nemotron 3.5 Lightning", async () => {
   assert.match(requestBody?.messages[0].content ?? "", /project-first AI chat app/);
 });
 
+test("runs Model Trio members concurrently and synthesizes with Nemotron Super VL", async () => {
+  const requests: Array<{
+    model: string;
+    messages: Array<{ role: string; content: string }>;
+  }> = [];
+  let activeMembers = 0;
+  let maxActiveMembers = 0;
+  let completedMembers = 0;
+  const fetchImpl: typeof fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body)) as {
+      model: string;
+      messages: Array<{ role: string; content: string }>;
+    };
+    requests.push(body);
+    const system = body.messages[0]?.content ?? "";
+
+    if (system.includes("synthesizing a three-model collaboration")) {
+      assert.equal(completedMembers, 3);
+      assert.match(body.messages[1]?.content ?? "", /Nemotron candidate answer/);
+      assert.match(body.messages[1]?.content ?? "", /Gemma candidate answer/);
+      assert.match(body.messages[1]?.content ?? "", /GLM candidate answer/);
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: "One synthesized Model Trio answer",
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+
+    activeMembers += 1;
+    maxActiveMembers = Math.max(maxActiveMembers, activeMembers);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    activeMembers -= 1;
+    completedMembers += 1;
+    const answer = body.model.includes("nemotron")
+      ? "Nemotron candidate answer"
+      : body.model.includes("gemma")
+        ? "Gemma candidate answer"
+        : "GLM candidate answer";
+    return new Response(
+      JSON.stringify({
+        choices: [{ message: { role: "assistant", content: answer } }],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  };
+
+  const result = await generateChatReply(
+    {
+      projectId: "project-one",
+      prompt: "Compare these approaches",
+      mode: "model-trio",
+    },
+    {
+      env: {
+        OPENROUTER_API_KEY: "test-openrouter-key",
+        OPENROUTER_NEMOTRON_SUPER_VL_MODEL: "test/nemotron-super",
+        OPENROUTER_GEMMA_26B_MODEL: "test/gemma-26b",
+        OPENROUTER_GLM_MODEL: "test/glm-5.3",
+      },
+      fetchImpl,
+    },
+  );
+
+  assert.equal(result.answer, "One synthesized Model Trio answer");
+  assert.equal(result.orchestrator, "Model Trio");
+  assert.deepEqual(result.contributors, [
+    "Nemotron 3.5 Super VL",
+    "Gemma 4 26B A4B",
+    "GLM 5.3",
+  ]);
+  assert.equal(maxActiveMembers, 3);
+  assert.equal(requests.length, 4);
+  assert.deepEqual(
+    requests.slice(0, 3).map((request) => request.model).sort(),
+    ["test/gemma-26b", "test/glm-5.3", "test/nemotron-super"].sort(),
+  );
+  assert.equal(requests[3].model, "test/nemotron-super");
+});
+
 test("turns Toolcall Fast's required answer tool call into chat text", async () => {
   let requestUrl = "";
   let requestHeaders: Headers | undefined;
