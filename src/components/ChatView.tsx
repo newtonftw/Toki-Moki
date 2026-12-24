@@ -219,7 +219,7 @@ export default function ChatView({
           {messages.length === 0 ? (
             <div className="mx-auto flex min-h-full w-full max-w-[820px] flex-col justify-start pb-5 pt-4 sm:pt-10">
               <div className="mb-5 flex items-center gap-3">
-                <TokiOrb size="md" active modelMode={modelMode} />
+                <TokiOrb size="md" modelMode={modelMode} />
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[1.5px] text-[#7955ad]">
                     A little spark for

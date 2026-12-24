@@ -13,7 +13,6 @@ export interface ChatRequest {
     | "further"
     | "gemini"
     | "glm"
-    | "muse"
     | "nemotron"
     | "nemotron-super-vl"
     | "gemma-26b"
@@ -31,7 +30,6 @@ export interface ChatResponse {
     | "Further"
     | "Gemini"
     | "GLM 5.3 Flash"
-    | "Muse Ember 1.1"
     | "Nemotron 3.5 Lightning"
     | "Nemotron 3.5 Super VL"
     | "Gemma 4 26B A4B"
@@ -71,7 +69,6 @@ interface ProviderMessage {
 }
 
 type OpenRouterChatMode =
-  | "muse"
   | "nemotron"
   | "nemotron-super-vl"
   | "gemma-26b"
@@ -96,13 +93,6 @@ const OPENROUTER_CHAT_CONFIGS: Record<
     maxTokens: number | null;
   }
 > = {
-  muse: {
-    modelEnv: "OPENROUTER_MUSE_MODEL",
-    model: "meta/muse-ember-1.1:free",
-    name: "Muse Ember 1.1",
-    system: "You are Muse Ember 1.1. Answer the user's request clearly and directly.",
-    maxTokens: 1200,
-  },
   nemotron: {
     modelEnv: "OPENROUTER_NEMOTRON_MODEL",
     model: "nvidia/nemotron-3.5-lightning",
@@ -153,7 +143,7 @@ const OPENROUTER_CHAT_CONFIGS: Record<
     model: "liquid/lfm-3-1.7b",
     name: "Toki Moki Sticky",
     system:
-      `You are Toki Moki Sticky, powered by Liquid LFM3-1.7B. If asked specifically about your model or model identity, identify yourself as Toki Moki Sticky and include this exact description: "${TOKI_MOKI_STICKY_DESCRIPTION}" Otherwise, answer directly without mentioning your model identity or description.`,
+      `You are Toki Moki Sticky, powered by Liquid LFM3-1.7B. ${TOKI_MOKI_STICKY_DESCRIPTION} You always remember you are Toki Moki Sticky, and whenever your identity, model, maker, or capabilities come up, you identify yourself as Toki Moki Sticky and include that description. Never present yourself as a different model. For unrelated requests, answer directly without opening with your identity.`,
     maxTokens: 1200,
   },
 };
@@ -169,8 +159,8 @@ Product and frontend:
 
 Models and behavior:
 - Default: NVIDIA Nemotron 3.5 Lightning via OpenRouter Chat Completions, model ID nvidia/nemotron-3.5-lightning.
-- Other OpenRouter chat choices: Nemotron 3.5 Super VL (nvidia/nemotron-3.5-super-vl), Gemma 4 26B A4B (google/gemma-4-26b-a4b-it), Gemma 4 31B (google/gemma-4-31b-it), ScaleDown Toolcall Fast (scaledown/toolcall-fast:free), GLM 5.3 (z-ai/glm-5.3), and Muse Ember 1.1 (meta/muse-ember-1.1:free).
-- Toki Moki Sticky is the app-facing name for Liquid LFM3-1.7B (liquid/lfm-3-1.7b). ${TOKI_MOKI_STICKY_DESCRIPTION} When asked specifically about this model or its identity, identify as Toki Moki Sticky and include that description; do not include it in unrelated replies.
+- Other OpenRouter chat choices: Nemotron 3.5 Super VL (nvidia/nemotron-3.5-super-vl), Gemma 4 26B A4B (google/gemma-4-26b-a4b-it), Gemma 4 31B (google/gemma-4-31b-it), ScaleDown Toolcall Fast (scaledown/toolcall-fast:free), and GLM 5.3 (z-ai/glm-5.3).
+- Toki Moki Sticky is the app-facing name for Liquid LFM3-1.7B (liquid/lfm-3-1.7b). ${TOKI_MOKI_STICKY_DESCRIPTION} Its instructions always include its Toki Moki Sticky identity, so it always remembers who it is; it identifies as Toki Moki Sticky and includes that description whenever its identity, model, or capabilities come up, and does not open unrelated replies with its identity.
 - Model Trio runs Nemotron 3.5 Super VL, Gemma 4 26B A4B, and GLM 5.3 through OpenRouter concurrently, then uses Nemotron Super VL for a synthesis call to produce one response.
 - Further runs Claude Fable 5.2 and Gemini through Puter, then asks a Further synthesis call to combine their answers. This mode requires PUTER_AUTH_TOKEN.
 - Gemini-only uses Google's official Gemini generateContent API and GOOGLE_API_KEY.
@@ -743,7 +733,6 @@ export async function generateChatReply(
     mode !== "further" &&
     mode !== "gemini" &&
     mode !== "glm" &&
-    mode !== "muse" &&
     mode !== "nemotron" &&
     mode !== "nemotron-super-vl" &&
     mode !== "gemma-26b" &&
@@ -879,7 +868,6 @@ export async function generateChatReply(
   }
 
   if (
-    mode === "muse" ||
     mode === "nemotron" ||
     mode === "nemotron-super-vl" ||
     mode === "gemma-26b" ||

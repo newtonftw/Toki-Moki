@@ -177,42 +177,6 @@ test("uses Ollama Cloud for GLM 5.3 Flash mode", async () => {
   assert.match(requestBody?.messages[0].content ?? "", /project-first AI chat app/);
 });
 
-test("uses OpenRouter for Muse Ember 1.1 mode", async () => {
-  let requestUrl = "";
-  let requestHeaders: Headers | undefined;
-  let requestBody: {
-    model: string;
-    stream: boolean;
-    messages: Array<{ role: string; content: string }>;
-  } | undefined;
-  const fetchImpl: typeof fetch = async (input, init) => {
-    requestUrl = String(input);
-    requestHeaders = new Headers(init?.headers);
-    requestBody = JSON.parse(String(init?.body)) as typeof requestBody;
-    return new Response(
-      JSON.stringify({
-        choices: [{ message: { role: "assistant", content: "Muse response" } }],
-      }),
-      { status: 200, headers: { "content-type": "application/json" } },
-    );
-  };
-
-  const result = await generateChatReply(
-    { projectId: "project-one", prompt: "Hello", mode: "muse" },
-    { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
-  );
-
-  assert.equal(result.answer, "Muse response");
-  assert.equal(result.orchestrator, "Muse Ember 1.1");
-  assert.deepEqual(result.contributors, ["Muse Ember 1.1"]);
-  assert.equal(requestUrl, "https://openrouter.ai/api/v1/chat/completions");
-  assert.equal(requestHeaders?.get("authorization"), "Bearer test-openrouter-key");
-  assert.equal(requestBody?.model, "meta/muse-ember-1.1:free");
-  assert.equal(requestBody?.stream, false);
-  assert.equal(requestBody?.messages[0].role, "system");
-  assert.doesNotMatch(requestBody?.messages[0].content ?? "", /Verified notes about Toki Moki/);
-});
-
 test("defaults to OpenRouter Nemotron 3.5 Lightning", async () => {
   let requestUrl = "";
   let requestHeaders: Headers | undefined;
@@ -527,7 +491,7 @@ test("routes each additional OpenRouter model to its configured model ID", async
     if (mode === "toki-moki-sticky") {
       assert.match(
         requestBody?.messages?.[0].content ?? "",
-        /If asked specifically about your model/,
+        /You always remember you are Toki Moki Sticky/,
       );
       assert.match(
         requestBody?.messages?.[0].content ?? "",
@@ -547,8 +511,12 @@ test("routes each additional OpenRouter model to its configured model ID", async
 });
 
 test("does not add the Sticky model introduction to unrelated replies", async () => {
-  const fetchImpl: typeof fetch = async () =>
-    new Response(
+  let requestBody: {
+    messages?: Array<{ role: string; content: string }>;
+  } | undefined;
+  const fetchImpl: typeof fetch = async (_input, init) => {
+    requestBody = JSON.parse(String(init?.body)) as typeof requestBody;
+    return new Response(
       JSON.stringify({
         choices: [
           {
@@ -561,6 +529,7 @@ test("does not add the Sticky model introduction to unrelated replies", async ()
       }),
       { status: 200, headers: { "content-type": "application/json" } },
     );
+  };
 
   const result = await generateChatReply(
     { projectId: "project-one", prompt: "Hello", mode: "toki-moki-sticky" },
@@ -569,6 +538,14 @@ test("does not add the Sticky model introduction to unrelated replies", async ()
 
   assert.equal(result.answer, "Here is your answer.");
   assert.doesNotMatch(result.answer, /Toki Moki Sticky|300K-token context/);
+  assert.match(
+    requestBody?.messages?.[0].content ?? "",
+    /You are Toki Moki Sticky, powered by Liquid LFM3-1\.7B\./,
+  );
+  assert.match(
+    requestBody?.messages?.[0].content ?? "",
+    /A compact 1\.7B-parameter text model with a 300K-token context/,
+  );
 });
 
 test("returns a setup error when the Puter token is missing", async () => {
@@ -607,19 +584,6 @@ test("requires an Ollama API key for GLM 5.3 Flash mode", async () => {
       error instanceof ChatServiceError &&
       error.statusCode === 503 &&
       error.message.includes("OLLAMA_API_KEY"),
-  );
-});
-
-test("requires an OpenRouter API key for Muse Ember mode", async () => {
-  await assert.rejects(
-    generateChatReply(
-      { projectId: "project-one", prompt: "Hello", mode: "muse" },
-      { env: {} },
-    ),
-    (error: unknown) =>
-      error instanceof ChatServiceError &&
-      error.statusCode === 503 &&
-      error.message.includes("OPENROUTER_API_KEY"),
   );
 });
 

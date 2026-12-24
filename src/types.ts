@@ -4,7 +4,6 @@ export type ModelMode =
   | "further"
   | "gemini"
   | "glm"
-  | "muse"
   | "nemotron"
   | "nemotron-super-vl"
   | "gemma-26b"
@@ -39,12 +38,6 @@ export const MODEL_OPTIONS: Record<
     description:
       "Uses GLM 5.3 Flash through Ollama Cloud. Set OLLAMA_API_KEY on the server.",
     color: { background: "#e4f4f1", foreground: "#45857c", border: "#cce8e2" },
-  },
-  muse: {
-    label: "Muse Ember 1.1",
-    description:
-      "Uses Muse Ember 1.1 through the configured AI service.",
-    color: { background: "#fce8f3", foreground: "#c35b91", border: "#f2d4e4" },
   },
   nemotron: {
     label: "Nemotron 3.5 Lightning",
