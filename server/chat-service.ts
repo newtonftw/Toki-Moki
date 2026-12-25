@@ -219,7 +219,7 @@ function formatTokiMokiStickyAnswer(
       /^(?:I am|I'm)\s+[^.!?\n]*(?:LFM3|Liquid AI|Toki Moki Sticky)[^.!?\n]*[.!?]\s*/i,
       "",
     );
-  if (!includeIdentity) return content;
+  if (!includeIdentity) return content || TOKI_MOKI_STICKY_IDENTITY;
   return content
     ? `${TOKI_MOKI_STICKY_IDENTITY}\n\n${content}`
     : TOKI_MOKI_STICKY_IDENTITY;
@@ -907,12 +907,6 @@ export async function generateChatReply(
             isTokiMokiStickyIdentityQuestion(prompt),
           )
         : answer;
-    if (!formattedAnswer) {
-      throw new ChatServiceError(
-        "Toki Moki Sticky returned only an unrequested model introduction.",
-        502,
-      );
-    }
     return {
       answer: formattedAnswer,
       projectId,

@@ -548,6 +548,33 @@ test("does not add the Sticky model introduction to unrelated replies", async ()
   );
 });
 
+test("always replies something for Sticky even when the model only identifies itself", async () => {
+  const fetchImpl: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: "I am an LFM3 model, made by Liquid AI.",
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+
+  const result = await generateChatReply(
+    { projectId: "project-one", prompt: "Hello", mode: "toki-moki-sticky" },
+    { env: { OPENROUTER_API_KEY: "test-openrouter-key" }, fetchImpl },
+  );
+
+  assert.equal(
+    result.answer,
+    "I am Toki Moki Sticky, powered by Liquid LFM3-1.7B. A compact 1.7B-parameter text model with a 300K-token context, post-trained for agents, tool calling, and structured outputs. It reasons before it answers.",
+  );
+});
+
 test("returns a setup error when the Puter token is missing", async () => {
   await assert.rejects(
     generateChatReply(
