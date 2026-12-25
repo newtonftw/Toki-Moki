@@ -74,7 +74,7 @@ export default function TokiOrb({
           />
         </motion.div>
         <motion.span
-          className={`${s.mouthW} rounded-full bg-white/90 shadow-[0_0_5px_#fff]`}
+          className={`${s.mouthW} rounded-full bg-white shadow-[0_0_6px_#fff]`}
           animate={active ? { height: [2, 5, 2, 5.5, 2] } : { height: 2 }}
           transition={
             active
