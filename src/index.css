@@ -9,8 +9,19 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --app-bg: #17141d;
-  --text-primary: #f1edf6;
+  --app-bg: #0b0712;
+  --text-primary: #f3eef8;
+  --dm-text-primary: #f3eef8;
+
+  --dm-surface: #130e1b;
+  --dm-surface-elev: #1c1526;
+  --dm-border: #231d2c;
+  --dm-border-focus: #7955ad;
+  --dm-text-secondary: #c1b8cb;
+  --dm-text-tertiary: #8a8095;
+  --dm-accent: #8b5cf6;
+  --dm-accent-hover: #7c3aed;
+  --dm-glow: rgba(139, 92, 246, 0.12);
 }
 
 @layer base {
@@ -49,50 +60,50 @@
 :root[data-theme="dark"] #root [class~="bg-white/80"],
 :root[data-theme="dark"] #root [class~="bg-white/85"],
 :root[data-theme="dark"] #root [class~="bg-[#fdfcff]"] {
-  background-color: #211d29 !important;
+  background-color: var(--dm-surface) !important;
 }
 
 :root[data-theme="dark"] #root [class~="bg-[#f9f8fc]"],
 :root[data-theme="dark"] #root [class~="bg-[#f9f8fc]/90"] {
-  background-color: #17141d !important;
+  background-color: var(--app-bg) !important;
 }
 
 :root[data-theme="dark"] #root [class~="bg-[#f5f1fa]"] {
-  background-color: #2c2635 !important;
+  background-color: var(--dm-surface-elev) !important;
 }
 
 :root[data-theme="dark"] #root [class~="bg-[#eee7fb]"],
 :root[data-theme="dark"] #root [class~="bg-[#eee7fb]/70"],
 :root[data-theme="dark"] #root [class~="bg-[#eee7fb]/65"] {
-  background-color: #352b43 !important;
+  background-color: var(--dm-surface-elev) !important;
 }
 
 :root[data-theme="dark"] #root [class~="hover:bg-white/80"]:hover {
-  background-color: #2c2635 !important;
+  background-color: var(--dm-surface-elev) !important;
 }
 
 :root[data-theme="dark"] #root [class~="bg-[#e9e1f4]"] {
-  background-color: #3a2f4a !important;
+  background-color: var(--dm-border) !important;
 }
 
 :root[data-theme="dark"] #root [class~="bg-[#fff4f5]"] {
-  background-color: #3d242d !important;
+  background-color: #2e1c24 !important;
 }
 
 :root[data-theme="dark"] #root [class~="bg-[#d8d1df]"],
 :root[data-theme="dark"] #root [class~="bg-[#d8cceb]"] {
-  background-color: #594b68 !important;
+  background-color: var(--dm-border) !important;
 }
 
 :root[data-theme="dark"] #root [class~="text-[#20182d]"],
 :root[data-theme="dark"] #root [class~="text-[#30283a]"] {
-  color: #f1edf6 !important;
+  color: var(--dm-text-primary) !important;
 }
 
 :root[data-theme="dark"] #root [class~="text-[#35264d]"],
 :root[data-theme="dark"] #root [class~="text-[#352b43]"],
 :root[data-theme="dark"] #root [class~="text-[#40384b]"] {
-  color: #e6e0eb !important;
+  color: var(--dm-text-secondary) !important;
 }
 
 :root[data-theme="dark"] #root [class~="text-[#8f344b]"] {
@@ -103,16 +114,13 @@
 :root[data-theme="dark"] #root [class~="text-[#776d83]"],
 :root[data-theme="dark"] #root [class~="text-[#81778b]"],
 :root[data-theme="dark"] #root [class~="text-[#877d91]"],
-:root[data-theme="dark"] #root [class~="text-[#8a8095]"] {
-  color: #c1b8cb !important;
-}
-
+:root[data-theme="dark"] #root [class~="text-[#8a8095]"],
 :root[data-theme="dark"] #root [class~="text-[#948a9f]"],
 :root[data-theme="dark"] #root [class~="text-[#a39aac]"],
 :root[data-theme="dark"] #root [class~="text-[#a49bac]"],
 :root[data-theme="dark"] #root [class~="text-[#aaa1b1]"],
 :root[data-theme="dark"] #root [class~="text-[#a198aa]"] {
-  color: #a79db1 !important;
+  color: var(--dm-text-tertiary) !important;
 }
 
 :root[data-theme="dark"] #root [class~="text-[#7955ad]"],
@@ -122,7 +130,7 @@
 :root[data-theme="dark"] #root [class~="text-[#7448bc]"],
 :root[data-theme="dark"] #root [class~="text-[#7046ad]"],
 :root[data-theme="dark"] #root [class~="text-[#65409e]"] {
-  color: #cbb9e4 !important;
+  color: var(--dm-accent) !important;
 }
 
 :root[data-theme="dark"] #root [class~="border-[#e2dbee]"],
@@ -132,23 +140,67 @@
 :root[data-theme="dark"] #root [class~="border-[#ebe6f1]"],
 :root[data-theme="dark"] #root [class~="border-[#eeeaf2]"],
 :root[data-theme="dark"] #root [class~="border-[#f0edf3]"] {
-  border-color: #3a3444 !important;
+  border-color: var(--dm-border) !important;
 }
 
 :root[data-theme="dark"] #root [class~="border-[#d8cceb]"] {
-  border-color: #57496a !important;
+  border-color: var(--dm-border) !important;
+}
+
+:root[data-theme="dark"] #root [class~="border-[#f1c7d0]"] {
+  border-color: #3d242d !important;
+}
+
+:root[data-theme="dark"] #root [class~="focus-within:border-[#c8b3e4]"]:focus-within {
+  border-color: var(--dm-border-focus) !important;
+}
+
+:root[data-theme="dark"] #root [class~="focus-within:shadow-[0_14px_38px_-24px_rgba(92,50,166,0.35)]"]:focus-within {
+  box-shadow: 0 14px 38px -24px var(--dm-glow) !important;
+}
+
+:root[data-theme="dark"] #root [class~="hover:bg-white/80"]:hover {
+  background-color: var(--dm-surface-elev) !important;
+}
+
+:root[data-theme="dark"] #root [class~="hover:bg-white"]:hover {
+  background-color: var(--dm-surface-elev) !important;
+}
+
+:root[data-theme="dark"] #root [class~="hover:bg-[#eee7fb]"]:hover,
+:root[data-theme="dark"] #root [class~="hover:bg-[#eee7fb]/65"]:hover,
+:root[data-theme="dark"] #root [class~="hover:bg-[#eee7fb]/70"]:hover {
+  background-color: var(--dm-surface-elev) !important;
 }
 
 :root[data-theme="dark"] #root ::placeholder {
-  color: #938aa1 !important;
+  color: var(--dm-text-tertiary) !important;
+}
+
+:root[data-theme="dark"] #root .chat-markdown pre,
+:root[data-theme="dark"] #root .chat-markdown code {
+  background: var(--dm-surface-elev) !important;
+  border-color: var(--dm-border) !important;
+}
+
+:root[data-theme="dark"] #root .chat-markdown pre code {
+  background: transparent !important;
 }
 
 :root[data-theme="dark"] #root ::-webkit-scrollbar-thumb {
-  background: #51485e;
+  background: var(--dm-border) !important;
 }
 
 :root[data-theme="dark"] #root ::-webkit-scrollbar-thumb:hover {
-  background: #6a5b7a;
+  background: var(--dm-text-tertiary) !important;
+}
+
+:root[data-theme="dark"] #root [class~="shadow-[0_12px_36px_-25px_rgba(54,34,81,0.45)]"] {
+  box-shadow: 0 12px 36px -25px rgba(0, 0, 0, 0.5) !important;
+}
+
+:root[data-theme="dark"] #root [class~="shadow-[0_5px_16px_-12px_rgba(32,24,45,0.3)]"] {
+  box-shadow: 0 5px 16px -12px rgba(0, 0, 0, 0.4) !important;
 }
 
 .font-display {
